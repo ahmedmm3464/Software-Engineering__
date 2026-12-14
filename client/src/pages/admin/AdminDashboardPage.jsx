@@ -52,7 +52,7 @@ export default function AdminDashboardPage() {
                 Active Production ML Categorization Model (S-6)
               </div>
               <h2 className="text-2xl font-bold mt-1">
-                Version {stats.active_model.version} — Naive Bayes Classifier
+                Version {stats.active_model.version} — scikit-learn TF-IDF + Logistic Regression
               </h2>
               <p className="text-xs text-slate-300 mt-1">
                 Trained by {stats.active_model.trained_by} on {stats.active_model.training_samples} samples ({stats.active_model.trained_at})

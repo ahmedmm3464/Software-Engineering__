@@ -7,6 +7,7 @@ from server.core.security import get_current_user
 from server.db.database import get_db
 from server.services.ml_service import (
     generate_spending_forecast,
+    get_dataset_info,
     predict_category_for_user,
 )
 
@@ -68,6 +69,7 @@ def list_categorization_items(user: dict = Depends(get_current_user)):
 
         return {
             "active_model": dict(active_model) if active_model else None,
+            "dataset_info": get_dataset_info(),
             "transactions": [dict(r) for r in txns],
             "corrections": [dict(r) for r in corrections],
         }

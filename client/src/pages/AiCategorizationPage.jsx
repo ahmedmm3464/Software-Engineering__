@@ -54,7 +54,7 @@ export default function AiCategorizationPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">AI Transaction Categorization</h1>
           <p className="text-sm text-slate-500">
-            Naive Bayes ML model predicts categories from descriptions and learns from your corrections.
+            scikit-learn TF-IDF + Logistic Regression trained on 2,000 real US bank transactions (<code>misatadata/us-bank-transactions</code>) + your corrections.
           </p>
         </div>
         {data?.active_model && (
