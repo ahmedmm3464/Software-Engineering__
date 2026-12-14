@@ -34,7 +34,7 @@ export default function AdminMlModelPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">ML Model Governance & Retraining (FR-18)</h1>
+          <h1 className="text-2xl font-bold text-slate-900">ML Model Governance & Retraining</h1>
           <p className="text-sm text-slate-500">
             Review user category corrections, approve training samples, and retrain the scikit-learn model on real bank data.
           </p>

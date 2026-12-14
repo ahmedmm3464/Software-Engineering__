@@ -28,7 +28,7 @@ export default function AnomaliesDuplicatesPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Anomalies & Duplicates</h1>
           <p className="text-sm text-slate-500">
-            Review ML-detected unusual transactions (FR-20) and potential duplicate records (FR-21).
+            Review ML-detected unusual transactions and potential duplicate records.
           </p>
         </div>
         <div className="inline-flex bg-white border border-slate-200 rounded-xl p-1">

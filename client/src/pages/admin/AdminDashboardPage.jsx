@@ -49,7 +49,7 @@ export default function AdminDashboardPage() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <div className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
-                Active Production ML Categorization Model (S-6)
+                Active Production ML Categorization Model
               </div>
               <h2 className="text-2xl font-bold mt-1">
                 Version {stats.active_model.version} — scikit-learn TF-IDF + Logistic Regression

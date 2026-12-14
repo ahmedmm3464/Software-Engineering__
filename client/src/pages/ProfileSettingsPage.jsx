@@ -183,7 +183,7 @@ export default function ProfileSettingsPage() {
           </form>
 
           <div className="card p-6 space-y-4">
-            <div className="font-semibold text-slate-900">Backup & Restore Financial Data (FR-08 / FR-24)</div>
+            <div className="font-semibold text-slate-900">Backup & Restore Financial Data</div>
             <div className="flex flex-wrap gap-3">
               <button onClick={handleBackup} className="btn-secondary">
                 <Download className="w-4 h-4" /> Download JSON Backup

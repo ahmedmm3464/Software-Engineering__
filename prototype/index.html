@@ -273,10 +273,10 @@
 
       forgot: () => `
         <div class="auth-screen"><div class="auth-card">
-          <div class="auth-logo"><div class="logo-box">$</div> Reset Password (UC-01)</div>
+          <div class="auth-logo"><div class="logo-box">$</div> Reset Password</div>
           <p style="font-size:12px;color:#94a3b8;margin-bottom:16px;">Enter your registered email to receive an expiring reset link via Email Gateway.</p>
           <div class="field"><label>Registered Email</label><input value="ahmed@smartbudget.ai" readonly /></div>
-          <button class="cta" data-toast="Reset link dispatched via Email Gateway (IEmailGW)!">Send Reset Link</button>
+          <button class="cta" data-toast="Reset link dispatched via Email Gateway!">Send Reset Link</button>
           <div style="text-align:center;margin-top:14px;font-size:12px;color:#34d399;" data-goto="login">← Back to Log in</div>
         </div></div>`,
 
@@ -315,7 +315,7 @@
 
       transactions: () => userShell('transactions', `
         <div class="row-between">
-          <div><div class="h1">Transactions (UC-05)</div><div class="sub">Search, filter, import CSV, export CSV, and add transactions with live ML categorization.</div></div>
+          <div><div class="h1">Transactions</div><div class="sub">Search, filter, import CSV, export CSV, and add transactions with live ML categorization.</div></div>
           <div style="display:flex;gap:8px;">
             <button class="btn" data-toast="CSV Import Preview validates rows & runs ML categorization">Import CSV</button>
             <button class="btn" data-toast="Exported smart_budget_transactions.csv">Export CSV</button>
@@ -334,7 +334,7 @@
 
       categories: () => userShell('categories', `
         <div class="row-between">
-          <div><div class="h1">Categories (FR-06)</div><div class="sub">Create, edit, or delete custom income and expense categories.</div></div>
+          <div><div class="h1">Categories</div><div class="sub">Create, edit, or delete custom income and expense categories.</div></div>
           <button class="btn btn-green" data-toast="New Category modal opened">+ New category</button>
         </div>
         <div class="grid-3">
@@ -348,7 +348,7 @@
 
       accounts: () => userShell('accounts', `
         <div class="row-between">
-          <div><div class="h1">Financial Accounts & Currency (FR-03, FR-04)</div><div class="sub">Balances auto-recalculate on every transaction.</div></div>
+          <div><div class="h1">Financial Accounts & Currency</div><div class="sub">Balances auto-recalculate on every transaction.</div></div>
           <button class="btn btn-green" data-toast="Add Financial Account modal opened">+ Add account</button>
         </div>
         <div class="grid-3">
@@ -357,7 +357,7 @@
           <div class="card"><div class="kpi-lbl">Cash Wallet</div><div class="kpi-val" style="color:#059669;">$450.00</div><div class="sub">USD · Pocket Cash</div></div>
         </div>
         <div class="card">
-          <strong>Live Currency Converter (IExchangeRate)</strong>
+          <strong>Live Currency Converter</strong>
           <div style="margin-top:12px;display:flex;gap:12px;align-items:center;">
             <span class="pill pill-green">$100.00 USD = EGP 4,950.00</span>
             <button class="btn btn-green" data-toast="Converted using live Exchange Rate table">Convert Currency</button>
@@ -366,7 +366,7 @@
 
       budgets: () => userShell('budgets', `
         <div class="row-between">
-          <div><div class="h1">Budgets & Alerts (UC-09, FR-10, FR-11)</div><div class="sub">Track limits, thresholds, alerts, and notification preferences.</div></div>
+          <div><div class="h1">Budgets & Alerts</div><div class="sub">Track limits, thresholds, alerts, and notification preferences.</div></div>
           <button class="btn btn-green" data-toast="Create Budget modal (prevents duplicate category+period)">+ Create budget</button>
         </div>
         <div class="grid-3">
@@ -377,7 +377,7 @@
 
       savings: () => userShell('savings', `
         <div class="row-between">
-          <div><div class="h1">Savings Goals (FR-12)</div><div class="sub">Add contributions and track progress toward target dates.</div></div>
+          <div><div class="h1">Savings Goals</div><div class="sub">Add contributions and track progress toward target dates.</div></div>
           <button class="btn btn-green" data-toast="Create Savings Goal modal opened">+ Create goal</button>
         </div>
         <div class="grid-3">
@@ -388,7 +388,7 @@
 
       analytics: () => userShell('analytics', `
         <div class="row-between">
-          <div><div class="h1">Analytics & Financial Reports (UC-15, FR-14, FR-16)</div><div class="sub">Period comparisons, income/expense charts, and CSV/PDF export.</div></div>
+          <div><div class="h1">Analytics & Financial Reports</div><div class="sub">Period comparisons, income/expense charts, and CSV/PDF export.</div></div>
           <div style="display:flex;gap:8px;">
             <button class="btn" data-toast="Exported Financial Report CSV">Export CSV</button>
             <button class="btn btn-green" data-toast="Opened Print / Save PDF dialog">Export PDF</button>
@@ -403,7 +403,7 @@
 
       ai: () => userShell('ai', `
         <div class="row-between">
-          <div><div class="h1">AI Transaction Categorization (UC-17, FR-18)</div><div class="sub">Naive Bayes ML predicts categories; corrections feed Admin retraining.</div></div>
+          <div><div class="h1">AI Transaction Categorization</div><div class="sub">scikit-learn ML predicts categories; corrections feed Admin retraining.</div></div>
           <span class="pill pill-green" data-goto="admin-ml">Active Model v1.0.0 · F1: 89%</span>
         </div>
         <div class="card" style="margin-bottom:16px;">
@@ -417,7 +417,7 @@
 
       forecasting: () => userShell('forecasting', `
         <div class="row-between">
-          <div><div class="h1">Spending Forecast (FR-19)</div><div class="sub">ML time-series estimates vs your active budgets.</div></div>
+          <div><div class="h1">Spending Forecast</div><div class="sub">ML time-series estimates vs your active budgets.</div></div>
           <span class="pill pill-blue">Next Month</span>
         </div>
         <div class="grid-4">
@@ -436,7 +436,7 @@
 
       anomalies: () => userShell('anomalies', `
         <div class="row-between">
-          <div><div class="h1">Anomalies & Duplicates (FR-20, FR-21)</div><div class="sub">Review statistical Z-score anomalies and duplicate transaction pairs.</div></div>
+          <div><div class="h1">Anomalies & Duplicates</div><div class="sub">Review IsolationForest & statistical anomalies and duplicate transaction pairs.</div></div>
         </div>
         <div class="card" style="border-left:4px solid #ef4444;margin-bottom:14px;">
           <div class="row-between" style="margin-bottom:4px;">
@@ -458,7 +458,7 @@
 
       insights: () => userShell('insights', `
         <div class="row-between">
-          <div><div class="h1">Smart Insights & Saving Suggestions (FR-22)</div><div class="sub">Personalized spending pattern analysis.</div></div>
+          <div><div class="h1">Smart Insights & Saving Suggestions</div><div class="sub">Personalized spending pattern analysis.</div></div>
           <span class="pill pill-green" style="font-size:13px;padding:6px 14px;">Potential Savings: $420/mo</span>
         </div>
         <div class="grid-2">
@@ -468,7 +468,7 @@
 
       shared: () => userShell('shared', `
         <div class="row-between">
-          <div><div class="h1">Shared Budgets (UC-23 / FR-23)</div><div class="sub">Owner creates budget & manages members; members accept invites & split expenses.</div></div>
+          <div><div class="h1">Shared Budgets</div><div class="sub">Owner creates budget & manages members; members accept invites & split expenses.</div></div>
           <button class="btn btn-green" data-toast="Create Shared Budget modal opened">+ Create shared budget</button>
         </div>
         <div class="card">
@@ -486,7 +486,7 @@
         </div>`),
 
       settings: () => userShell('settings', `
-        <div class="h1" style="margin-bottom:16px;">Profile, Backup & Settings (FR-02, FR-08, FR-24)</div>
+        <div class="h1" style="margin-bottom:16px;">Profile, Backup & Settings</div>
         <div class="grid-2">
           <div class="card">
             <strong>Profile & Preferences</strong>
@@ -512,14 +512,14 @@
         </div>
         <div class="card" style="background:#0d1914;color:#fff;border:none;">
           <div class="row-between" style="margin-bottom:0;">
-            <div><div style="font-size:11px;color:#34d399;font-weight:700;">PRODUCTION ML MODEL (S-6)</div><div style="font-size:20px;font-weight:700;margin-top:4px;">Naive Bayes Classifier v1.0.0</div></div>
+            <div><div style="font-size:11px;color:#34d399;font-weight:700;">PRODUCTION ML MODEL</div><div style="font-size:20px;font-weight:700;margin-top:4px;">scikit-learn Classifier v1.0.0</div></div>
             <button class="btn btn-green" data-goto="admin-ml">Manage & Retrain Model →</button>
           </div>
         </div>`),
 
       'admin-ml': () => adminShell('admin-ml', `
         <div class="row-between">
-          <div><div class="h1">ML Model Governance & Retraining (FR-18)</div><div class="sub">Approve user corrections and retrain the Naive Bayes classifier live.</div></div>
+          <div><div class="h1">ML Model Governance & Retraining</div><div class="sub">Approve user corrections and retrain the scikit-learn classifier live.</div></div>
           <button class="btn btn-green" data-toast="Model v1.1.0 trained & activated! Macro-F1 updated in SQLite.">Retrain ML Model Now</button>
         </div>
         <div class="card">

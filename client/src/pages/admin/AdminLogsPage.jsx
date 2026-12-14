@@ -44,7 +44,7 @@ export default function AdminLogsPage() {
       <div className="card overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 flex items-center gap-2">
           <Mail className="w-5 h-5 text-emerald-600" />
-          <h2 className="font-semibold text-slate-900">Email Gateway Delivery Log (IEmailGW)</h2>
+          <h2 className="font-semibold text-slate-900">Email Gateway Delivery Log</h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

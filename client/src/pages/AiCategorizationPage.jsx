@@ -181,7 +181,7 @@ export default function AiCategorizationPage() {
 
       {/* User Corrections History */}
       <div className="card p-6">
-        <h2 className="font-semibold text-slate-900 mb-3">Your Submitted ML Corrections (FR-18)</h2>
+        <h2 className="font-semibold text-slate-900 mb-3">Your Submitted ML Corrections</h2>
         <div className="space-y-2">
           {(data?.corrections || []).map((c) => (
             <div key={c.id} className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
