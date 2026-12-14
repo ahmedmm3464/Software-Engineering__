@@ -1,20 +1,26 @@
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from server.db.seed import seed_database
 from server.routers import admin, analytics, auth, budgets, smart_tools, transactions
-from server.services.ml_service import load_and_train_classifier
+from server.services.ml_service import (
+    get_evaluation_report,
+    load_and_train_classifier,
+    retrain_and_evaluate_model,
+)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     seed_database(force=False)
     load_and_train_classifier()
+    if get_evaluation_report() is None:
+        retrain_and_evaluate_model("Startup Auto-Evaluation")
     yield
 
 
@@ -60,9 +66,9 @@ if os.path.isdir(CLIENT_DIST):
 
     @app.get("/{full_path:path}")
     def serve_spa(full_path: str):
-        if full_path.startswith("api/") or full_path.startswith("docs") or full_path.startswith("openapi.json"):
-            return {"detail": "Not Found"}
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="API endpoint not found")
         index_path = os.path.join(CLIENT_DIST, "index.html")
         if os.path.exists(index_path):
             return FileResponse(index_path)
-        return {"detail": "Frontend not built yet"}
+        raise HTTPException(status_code=404, detail="Frontend not built yet")

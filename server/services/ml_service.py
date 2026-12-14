@@ -6,6 +6,7 @@ combined with live user corrections & history stored in SQLite.
 """
 
 import csv
+import json
 import math
 import os
 import re
@@ -18,7 +19,14 @@ import numpy as np
 from sklearn.ensemble import IsolationForest
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression, Ridge
-from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
+from sklearn.metrics import (
+    accuracy_score,
+    classification_report,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+)
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 
@@ -28,6 +36,8 @@ from server.services.notification_service import dispatch_alert
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 DATASET_CSV = os.path.join(DATA_DIR, "us_bank_transactions.csv")
 MODEL_ARTIFACT = os.path.join(DATA_DIR, "categorizer_model.joblib")
+EVAL_REPORT_JSON = os.path.join(DATA_DIR, "evaluation_report.json")
+CONFUSION_SVG = os.path.join(DATA_DIR, "confusion_matrix.svg")
 DATASET_SOURCE_NAME = "misatadata/us-bank-transactions (Hugging Face — 2,000 Real Bank Records)"
 
 STOPWORDS = {"the", "and", "for", "with", "from", "this", "that", "your", "payment", "pos", "debit", "card"}
@@ -261,16 +271,53 @@ def retrain_and_evaluate_model(admin_name: str) -> dict:
         macro_p = round(float(precision_score(y_test, y_pred, average="macro", zero_division=0)), 4)
         macro_r = round(float(recall_score(y_test, y_pred, average="macro", zero_division=0)), 4)
         macro_f1 = round(float(f1_score(y_test, y_pred, average="macro", zero_division=0)), 4)
+        weighted_f1 = round(float(f1_score(y_test, y_pred, average="weighted", zero_division=0)), 4)
+
+        sorted_labels = sorted(set(eval_labels))
+        cm = confusion_matrix(y_test, y_pred, labels=sorted_labels).tolist()
+        cls_report = classification_report(
+            y_test, y_pred, labels=sorted_labels, output_dict=True, zero_division=0
+        )
+        per_class = [
+            {
+                "category": lbl,
+                "precision": round(float(cls_report[lbl]["precision"]), 4),
+                "recall": round(float(cls_report[lbl]["recall"]), 4),
+                "f1": round(float(cls_report[lbl]["f1-score"]), 4),
+                "support": int(cls_report[lbl]["support"]),
+            }
+            for lbl in sorted_labels
+        ]
 
         # Fit live production model on full real dataset + approved corrections
         total_samples = load_and_train_classifier(force_retrain=True)
+
+        eval_payload = {
+            "dataset": DATASET_SOURCE_NAME,
+            "train_size": len(X_train),
+            "test_size": len(X_test),
+            "total_samples": total_samples,
+            "accuracy": accuracy,
+            "macro_precision": macro_p,
+            "macro_recall": macro_r,
+            "macro_f1": macro_f1,
+            "weighted_f1": weighted_f1,
+            "labels": sorted_labels,
+            "confusion_matrix": cm,
+            "per_class": per_class,
+            "evaluated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        }
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(EVAL_REPORT_JSON, "w", encoding="utf-8") as f:
+            json.dump(eval_payload, f, indent=2)
+        _save_confusion_matrix_svg(sorted_labels, cm, accuracy, macro_f1)
 
         last_model = conn.execute("SELECT version FROM ml_models ORDER BY id DESC LIMIT 1").fetchone()
         if last_model and last_model["version"].startswith("v"):
             parts = last_model["version"].lstrip("v").split(".")
             new_version = f"v{parts[0]}.{int(parts[1]) + 1}.0"
         else:
-            new_version = "v2.0.0"
+            new_version = "v1.1.0"
 
         conn.execute("UPDATE ml_models SET is_active = 0")
         cur = conn.execute(
@@ -281,7 +328,78 @@ def retrain_and_evaluate_model(admin_name: str) -> dict:
             (new_version, accuracy, macro_p, macro_r, macro_f1, total_samples, admin_name),
         )
         new_row = conn.execute("SELECT * FROM ml_models WHERE id = ?", (cur.lastrowid,)).fetchone()
-        return dict(new_row)
+        result = dict(new_row)
+        result["evaluation"] = eval_payload
+        return result
+
+
+def get_evaluation_report() -> Optional[dict]:
+    """Return the latest saved Confusion Matrix & Classification Report JSON."""
+    if not os.path.exists(EVAL_REPORT_JSON):
+        return None
+    try:
+        with open(EVAL_REPORT_JSON, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def _save_confusion_matrix_svg(labels: List[str], matrix: List[List[int]], acc: float, macro_f1: float):
+    """Generate a crisp standalone SVG Confusion Matrix heatmap (zero matplotlib dependency)."""
+    n = len(labels)
+    cell = 54
+    left_pad = 135
+    top_pad = 115
+    right_pad = 30
+    bottom_pad = 45
+    width = left_pad + n * cell + right_pad
+    height = top_pad + n * cell + bottom_pad
+
+    max_val = max((v for row in matrix for v in row), default=1) or 1
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" style="font-family:Inter,system-ui,sans-serif;background:#ffffff">',
+        f'<text x="{width/2}" y="28" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">Smart Budget — Confusion Matrix (Held-out 20% Real Bank Test Set)</text>',
+        f'<text x="{width/2}" y="48" text-anchor="middle" font-size="12" fill="#047857" font-weight="600">Accuracy: {acc*100:.2f}%  |  Macro-F1: {macro_f1*100:.2f}%  |  Dataset: misatadata/us-bank-transactions</text>',
+        f'<text x="{left_pad + (n*cell)/2}" y="72" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">Predicted Category</text>',
+        f'<text x="18" y="{top_pad + (n*cell)/2}" text-anchor="middle" font-size="11" font-weight="700" fill="#475569" transform="rotate(-90 18 {top_pad + (n*cell)/2})">Actual Category</text>',
+    ]
+
+    for j, lbl in enumerate(labels):
+        cx = left_pad + j * cell + cell / 2
+        parts.append(
+            f'<text x="{cx}" y="{top_pad - 10}" text-anchor="end" font-size="10.5" font-weight="600" fill="#334155" transform="rotate(-35 {cx} {top_pad - 10})">{lbl}</text>'
+        )
+
+    for i, lbl in enumerate(labels):
+        cy = top_pad + i * cell + cell / 2 + 4
+        parts.append(
+            f'<text x="{left_pad - 10}" y="{cy}" text-anchor="end" font-size="11" font-weight="600" fill="#334155">{lbl}</text>'
+        )
+        for j, val in enumerate(matrix[i]):
+            x = left_pad + j * cell
+            y = top_pad + i * cell
+            intensity = val / max_val
+            if i == j:
+                # Emerald diagonal
+                r = int(236 - 231 * intensity)
+                g = int(253 - 103 * intensity)
+                b = int(245 - 140 * intensity)
+            elif val > 0:
+                # Rose off-diagonal errors
+                r, g, b = 254, max(160, int(226 - 90 * intensity)), max(160, int(226 - 90 * intensity))
+            else:
+                r, g, b = 248, 250, 252
+            text_color = "#ffffff" if (i == j and intensity > 0.45) else ("#9f1239" if (i != j and val > 0) else "#334155")
+            parts.append(
+                f'<rect x="{x}" y="{y}" width="{cell-2}" height="{cell-2}" rx="6" fill="rgb({r},{g},{b})" stroke="#e2e8f0" stroke-width="1"/>'
+            )
+            parts.append(
+                f'<text x="{x + (cell-2)/2}" y="{y + (cell-2)/2 + 4}" text-anchor="middle" font-size="12" font-weight="{700 if val>0 else 400}" fill="{text_color}">{val}</text>'
+            )
+
+    parts.append("</svg>")
+    with open(CONFUSION_SVG, "w", encoding="utf-8") as f:
+        f.write("\n".join(parts))
 
 
 # --- S-8: Duplicate & Anomaly Detection (IsolationForest + Z-Score) ---

@@ -68,7 +68,7 @@ export default function AdminLayout() {
               Developer Tools
             </div>
             <a
-              href="http://127.0.0.1:8000/docs"
+              href={`${(import.meta.env.VITE_API_URL || '').replace(/\/$/, '')}/docs`}
               target="_blank"
               rel="noreferrer"
               className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-slate-300 hover:bg-white/5 hover:text-white"

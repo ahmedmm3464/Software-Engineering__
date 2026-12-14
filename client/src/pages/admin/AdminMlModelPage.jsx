@@ -140,6 +140,101 @@ export default function AdminMlModelPage() {
         </div>
       </div>
 
+      {/* Confusion Matrix & Per-Class Evaluation Report */}
+      {data?.evaluation_report && (
+        <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
+          <div className="card p-6 xl:col-span-3 overflow-x-auto">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="font-semibold text-slate-900">Confusion Matrix (Held-out 20% Test Set)</h2>
+                <p className="text-xs text-slate-500">
+                  Rows = Actual Category · Columns = Predicted Category ({data.evaluation_report.test_size} test records)
+                </p>
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">
+                Accuracy {(data.evaluation_report.accuracy * 100).toFixed(2)}%
+              </span>
+            </div>
+
+            {(() => {
+              const ev = data.evaluation_report;
+              const maxVal = Math.max(...ev.confusion_matrix.flat(), 1);
+              return (
+                <table className="w-full text-xs border-collapse">
+                  <thead>
+                    <tr>
+                      <th className="p-2 text-left text-slate-400 font-semibold">Actual \ Pred</th>
+                      {ev.labels.map((lbl) => (
+                        <th key={lbl} className="p-1.5 text-center text-slate-600 font-semibold" title={lbl}>
+                          {lbl.slice(0, 6)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ev.labels.map((rowLbl, i) => (
+                      <tr key={rowLbl}>
+                        <td className="p-2 font-semibold text-slate-700 whitespace-nowrap">{rowLbl}</td>
+                        {ev.confusion_matrix[i].map((val, j) => {
+                          const intensity = val / maxVal;
+                          const isDiag = i === j;
+                          const bg = isDiag
+                            ? `rgba(5, 150, 105, ${0.12 + intensity * 0.85})`
+                            : val > 0
+                            ? `rgba(244, 63, 94, ${0.15 + intensity * 0.6})`
+                            : '#f8fafc';
+                          const txt = isDiag && intensity > 0.45 ? '#ffffff' : val > 0 && !isDiag ? '#9f1239' : '#334155';
+                          return (
+                            <td
+                              key={j}
+                              className="p-1.5 text-center font-mono border border-white rounded"
+                              style={{ backgroundColor: bg, color: txt, fontWeight: val > 0 ? 700 : 400 }}
+                              title={`Actual: ${rowLbl}, Predicted: ${ev.labels[j]} (${val})`}
+                            >
+                              {val}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              );
+            })()}
+          </div>
+
+          <div className="card p-6 xl:col-span-2 overflow-x-auto">
+            <h2 className="font-semibold text-slate-900 mb-1">Per-Class Classification Report</h2>
+            <p className="text-xs text-slate-500 mb-4">
+              Macro-F1: <strong>{(data.evaluation_report.macro_f1 * 100).toFixed(2)}%</strong> · Weighted-F1:{' '}
+              <strong>{(data.evaluation_report.weighted_f1 * 100).toFixed(2)}%</strong>
+            </p>
+            <table className="w-full text-xs">
+              <thead className="bg-slate-50 text-slate-400 uppercase">
+                <tr>
+                  <th className="p-2 text-left">Category</th>
+                  <th className="p-2 text-right">Prec</th>
+                  <th className="p-2 text-right">Rec</th>
+                  <th className="p-2 text-right">F1</th>
+                  <th className="p-2 text-right">N</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {data.evaluation_report.per_class.map((row) => (
+                  <tr key={row.category}>
+                    <td className="p-2 font-semibold text-slate-800">{row.category}</td>
+                    <td className="p-2 text-right">{(row.precision * 100).toFixed(1)}%</td>
+                    <td className="p-2 text-right">{(row.recall * 100).toFixed(1)}%</td>
+                    <td className="p-2 text-right font-bold text-emerald-700">{(row.f1 * 100).toFixed(1)}%</td>
+                    <td className="p-2 text-right text-slate-500">{row.support}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Model Version History */}
       <div className="card overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 flex items-center gap-2">

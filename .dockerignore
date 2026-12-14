@@ -1,0 +1,12 @@
+node_modules
+client/node_modules
+client/dist
+server/.venv
+server/__pycache__
+server/**/__pycache__
+server/db/*.db
+server/db/*.db-*
+server/data/*.joblib
+.git
+.env
+*.log

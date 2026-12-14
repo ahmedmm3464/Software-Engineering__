@@ -3,7 +3,11 @@ from pydantic import BaseModel
 
 from server.core.security import require_admin
 from server.db.database import get_db
-from server.services.ml_service import get_dataset_info, retrain_and_evaluate_model
+from server.services.ml_service import (
+    get_dataset_info,
+    get_evaluation_report,
+    retrain_and_evaluate_model,
+)
 
 router = APIRouter(prefix="/api/admin", tags=["Administrator Portal"])
 
@@ -70,6 +74,7 @@ def list_ml_models(admin: dict = Depends(require_admin)):
             "models": [dict(m) for m in models],
             "corrections": [dict(c) for c in corrections],
             "dataset_info": get_dataset_info(),
+            "evaluation_report": get_evaluation_report(),
         }
 
 

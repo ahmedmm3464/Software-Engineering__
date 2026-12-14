@@ -1,0 +1,218 @@
+{
+  "dataset": "misatadata/us-bank-transactions (Hugging Face \u2014 2,000 Real Bank Records)",
+  "train_size": 1602,
+  "test_size": 401,
+  "total_samples": 2005,
+  "accuracy": 0.9476,
+  "macro_precision": 0.9622,
+  "macro_recall": 0.975,
+  "macro_f1": 0.9682,
+  "weighted_f1": 0.9474,
+  "labels": [
+    "Education",
+    "Entertainment",
+    "Food",
+    "Healthcare",
+    "Housing",
+    "Investments",
+    "Salary",
+    "Shopping",
+    "Transport",
+    "Utilities"
+  ],
+  "confusion_matrix": [
+    [
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      9,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      77,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      15,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      10,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      92,
+      10,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      7,
+      74,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      72,
+      0
+    ],
+    [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      28
+    ]
+  ],
+  "per_class": [
+    {
+      "category": "Education",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 2
+    },
+    {
+      "category": "Entertainment",
+      "precision": 0.9,
+      "recall": 1.0,
+      "f1": 0.9474,
+      "support": 9
+    },
+    {
+      "category": "Food",
+      "precision": 0.9747,
+      "recall": 1.0,
+      "f1": 0.9872,
+      "support": 77
+    },
+    {
+      "category": "Healthcare",
+      "precision": 0.9375,
+      "recall": 1.0,
+      "f1": 0.9677,
+      "support": 15
+    },
+    {
+      "category": "Housing",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 10
+    },
+    {
+      "category": "Investments",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 1
+    },
+    {
+      "category": "Salary",
+      "precision": 0.9293,
+      "recall": 0.8932,
+      "f1": 0.9109,
+      "support": 103
+    },
+    {
+      "category": "Shopping",
+      "precision": 0.881,
+      "recall": 0.8916,
+      "f1": 0.8862,
+      "support": 83
+    },
+    {
+      "category": "Transport",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 72
+    },
+    {
+      "category": "Utilities",
+      "precision": 1.0,
+      "recall": 0.9655,
+      "f1": 0.9825,
+      "support": 29
+    }
+  ],
+  "evaluated_at": "2026-12-14 20:57:00"
+}

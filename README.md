@@ -82,11 +82,26 @@ Open in your browser:
 
 ---
 
-## Pushing All Team Branches to GitHub
+## ML Evaluation & Confusion Matrix
 
-This repository is already initialized with `main` and **6 feature branches** (one per team member). To publish to a new public GitHub repository:
-
-```bash
-git remote add origin https://github.com/<your-username>/smart-budget.git
-git push -u origin --all
+Run the standalone training & evaluation pipeline at any time:
+```powershell
+server\.venv\Scripts\python.exe -m server.ml.train_and_evaluate
 ```
+- **Dataset:** `misatadata/us-bank-transactions` (2,000 real bank records, 80/20 stratified split)
+- **Accuracy:** `94.76%` | **Macro Precision:** `96.22%` | **Macro Recall:** `97.50%` | **Macro F1-Score:** `96.82%`
+- **Generated Artifacts:** `server/data/evaluation_report.json` and `server/data/confusion_matrix.svg` (also rendered interactively inside the **Admin Portal → ML Model & Retraining** page).
+
+---
+
+## Deployment (Free Hosting — Render.com / Docker)
+
+This repository includes a production multi-stage [`Dockerfile`](Dockerfile), [`render.yaml`](render.yaml), and [`Procfile`](Procfile) that build the React frontend, install FastAPI + scikit-learn, pre-train the ML model & Confusion Matrix, and serve the entire app (Frontend + API + Prototype + Swagger Docs) from one URL:
+
+1. Push all branches to a public GitHub repository:
+   ```bash
+   git remote add origin https://github.com/<your-username>/smart-budget.git
+   git push -u origin --all
+   ```
+2. On **[Render.com](https://render.com)**: click **New + → Blueprint** (or **Web Service → Docker**), select your GitHub repo, and click **Apply**. Render automatically builds and deploys the entire stack on the Free plan.
+3. *(Optional split hosting)*: If you deploy `client/` separately on Vercel/Netlify, set the environment variable `VITE_API_URL=https://<your-backend-url>` in your frontend host.
