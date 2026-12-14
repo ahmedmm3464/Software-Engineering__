@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Budget — Interactive Clickable UI Prototype</title>
+  <style>
+    :root {
+      --bg-canvas: #1e1e1e;
+      --toolbar: #2c2c2c;
+      --emerald: #059669;
+      --emerald-light: #10b981;
+      --emerald-soft: #ecfdf5;
+      --dark-bg: #0d1914;
+      --dark-card: #12221b;
+      --light-bg: #f4f7f5;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg-canvas); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* Figma-style Prototype Viewer Toolbar */
+    .proto-bar {
+      height: 52px; background: var(--toolbar); color: #f8fafc; display: flex; align-items: center;
+      justify-content: space-between; padding: 0 20px; border-bottom: 1px solid #3f3f46; position: sticky; top: 0; z-index: 100;
+    }
+    .proto-brand { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; }
+    .proto-badge { background: var(--emerald); color: #fff; font-size: 10px; padding: 2px 8px; border-radius: 99px; letter-spacing: .5px; text-transform: uppercase; }
+    .proto-controls { display: flex; align-items: center; gap: 10px; }
+    .proto-btn {
+      background: #3f3f46; color: #f8fafc; border: 1px solid #52525b; padding: 6px 12px; border-radius: 8px;
+      font-size: 12px; font-weight: 500; cursor: pointer; transition: .15s;
+    }
+    .proto-btn:hover { background: #52525b; }
+    .proto-btn.active { background: var(--emerald); border-color: var(--emerald-light); }
+    .proto-select {
+      background: #18181b; color: #fff; border: 1px solid #52525b; padding: 6px 10px; border-radius: 8px; font-size: 12px;
+    }
+
+    /* Stage */
+    .stage { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px; }
+    .device-frame {
+      width: 1180px; max-width: 100%; min-height: 700px; background: var(--light-bg);
+      border-radius: 16px; overflow: hidden; box-shadow: 0 25px 60px rgba(0,0,0,.55); border: 1px solid #3f3f46;
+      display: flex; flex-direction: column;
+    }
+
+    /* Hotspot highlight mode */
+    body.show-hotspots [data-goto], body.show-hotspots [data-toast] {
+      outline: 2px solid #38bdf8 !important;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 4px rgba(56,189,248,.22);
+      cursor: pointer;
+    }
+    [data-goto], [data-toast] { cursor: pointer; }
+
+    /* Auth Screens */
+    .auth-screen {
+      flex: 1; background: var(--dark-bg); display: flex; align-items: center; justify-content: center; padding: 40px;
+    }
+    .auth-card {
+      width: 410px; background: var(--dark-card); border: 1px solid #1e3a2f; border-radius: 18px; padding: 30px; color: #fff;
+    }
+    .auth-logo { display: flex; align-items: center; gap: 10px; font-weight: 700; color: #34d399; font-size: 18px; margin-bottom: 20px; }
+    .logo-box { width: 34px; height: 34px; border-radius: 10px; background: var(--emerald-light); color: #052e16; display: grid; place-items: center; font-weight: 800; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+    .tab { padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; background: #172b22; color: #cbd5e1; border: 1px solid #1f3b2e; }
+    .tab.active { background: var(--emerald); color: #fff; border-color: var(--emerald); }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; color: #cbd5e1; margin-bottom: 6px; font-weight: 500; }
+    .field input { width: 100%; padding: 10px 12px; border-radius: 10px; background: #0e1b15; border: 1px solid #1e3a2f; color: #fff; font-size: 13px; }
+    .cta { width: 100%; padding: 11px; border-radius: 10px; background: var(--emerald); color: #fff; border: none; font-weight: 600; font-size: 14px; margin-top: 6px; }
+    .demo-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 18px; padding-top: 16px; border-top: 1px solid #1e3a2f; }
+    .demo-pill { background: #0e1b15; border: 1px solid #1f3b2e; border-radius: 10px; padding: 8px; text-align: left; color: #fff; font-size: 11px; }
+    .demo-pill span { display: block; color: #94a3b8; font-size: 10px; margin-top: 2px; }
+
+    /* Workspace Layout */
+    .app-shell { flex: 1; display: flex; min-height: 700px; }
+    .sidebar { width: 235px; background: #fff; border-right: 1px solid var(--border); padding: 18px 12px; display: flex; flex-direction: column; }
+    .sidebar.admin { background: var(--dark-bg); color: #e2e8f0; border-right-color: #1e3a2f; }
+    .nav-group { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: #94a3b8; padding: 12px 10px 6px; }
+    .nav-item {
+      display: flex; align-items: center; gap: 9px; padding: 8px 11px; border-radius: 10px; font-size: 12.5px;
+      font-weight: 500; color: #475569; margin-bottom: 2px; transition: .12s;
+    }
+    .nav-item:hover { background: #f1f5f9; color: #0f172a; }
+    .nav-item.active { background: var(--emerald-soft); color: #047857; font-weight: 600; border: 1px solid #a7f3d0; }
+    .sidebar.admin .nav-item { color: #cbd5e1; }
+    .sidebar.admin .nav-item.active { background: rgba(16,185,129,.18); color: #6ee7b7; border-color: rgba(16,185,129,.35); }
+
+    .main-area { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .topbar {
+      height: 56px; background: #fff; border-bottom: 1px solid var(--border); padding: 0 24px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .content { padding: 24px; flex: 1; }
+    .h1 { font-size: 20px; font-weight: 700; color: #0f172a; }
+    .sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 18px; }
+    .card { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+    .kpi-lbl { font-size: 11.5px; color: var(--muted); font-weight: 500; }
+    .kpi-val { font-size: 22px; font-weight: 700; margin-top: 4px; }
+    .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+    .pill-green { background: #d1fae5; color: #065f46; }
+    .pill-red { background: #ffe4e6; color: #be123c; }
+    .pill-amber { background: #fef3c7; color: #92400e; }
+    .pill-blue { background: #dbeafe; color: #1e40af; }
+    .btn { padding: 8px 14px; border-radius: 10px; font-size: 12px; font-weight: 600; border: 1px solid var(--border); background: #fff; color: #334155; }
+    .btn-green { background: var(--emerald); color: #fff; border-color: var(--emerald); }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th { text-align: left; font-size: 10.5px; text-transform: uppercase; color: #94a3b8; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    td { padding: 10px; border-bottom: 1px solid #f1f5f9; }
+    .bar-track { height: 8px; border-radius: 99px; background: #e2e8f0; overflow: hidden; margin-top: 6px; }
+    .bar-fill { height: 100%; border-radius: 99px; background: var(--emerald-light); }
+    .toast {
+      position: fixed; bottom: 20px; right: 24px; background: #0d1914; color: #ecfdf5; border: 1px solid #10b981;
+      padding: 12px 18px; border-radius: 12px; font-size: 12.5px; box-shadow: 0 10px 30px rgba(0,0,0,.4); display: none; z-index: 200;
+    }
+  </style>
+</head>
+<body>
+  <div class="proto-bar">
+    <div class="proto-brand">
+      <div class="logo-box" style="width:26px;height:26px;font-size:13px;">$</div>
+      <span>Smart Budget — Clickable UI Prototype</span>
+      <span class="proto-badge">CSE251 Interactive Spec</span>
+    </div>
+    <div class="proto-controls">
+      <button class="proto-btn" id="prevBtn">← Prev</button>
+      <select class="proto-select" id="screenSelect"></select>
+      <button class="proto-btn" id="nextBtn">Next →</button>
+      <button class="proto-btn" id="hotspotBtn">Highlight Hotspots</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="device-frame" id="canvas"></div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const SCREENS = [
+      { id: 'login', title: '1. Auth — Login' },
+      { id: 'register', title: '2. Auth — Register' },
+      { id: 'forgot', title: '3. Auth — Forgot Password' },
+      { id: 'dashboard', title: '4. User — Dashboard' },
+      { id: 'transactions', title: '5. User — Transactions & ML Add' },
+      { id: 'categories', title: '6. User — Categories' },
+      { id: 'accounts', title: '7. User — Accounts & Currency' },
+      { id: 'budgets', title: '8. User — Budgets & Alerts' },
+      { id: 'savings', title: '9. User — Savings Goals' },
+      { id: 'analytics', title: '10. User — Analytics & Reports' },
+      { id: 'ai', title: '11. Smart Tools — AI Categorization' },
+      { id: 'forecasting', title: '12. Smart Tools — Spending Forecast' },
+      { id: 'anomalies', title: '13. Smart Tools — Anomalies & Duplicates' },
+      { id: 'insights', title: '14. Smart Tools — Smart Insights' },
+      { id: 'shared', title: '15. Smart Tools — Shared Budgets (Owner/Member)' },
+      { id: 'settings', title: '16. User — Profile, Backup & Settings' },
+      { id: 'admin-overview', title: '17. Admin Portal — System Overview' },
+      { id: 'admin-ml', title: '18. Admin Portal — ML Model Retraining' },
+      { id: 'admin-users', title: '19. Admin Portal — Users & DB Logs' },
+    ];
+
+    let currentIdx = 0;
+
+    function userShell(activeId, bodyHtml) {
+      const nav = (id, lbl) => `<div class="nav-item ${activeId===id?'active':''}" data-goto="${id}">${lbl}</div>`;
+      return `
+      <div class="app-shell">
+        <div class="sidebar">
+          <div class="auth-logo" style="margin-bottom:12px;color:#0f172a;font-size:16px;" data-goto="dashboard">
+            <div class="logo-box" style="width:30px;height:30px;">$</div>
+            <div>Smart Budget<div style="font-size:9px;color:#059669;letter-spacing:.7px;">PERSONAL FINANCE</div></div>
+          </div>
+          <div class="nav-group">Workspace</div>
+          ${nav('dashboard','Dashboard')}
+          ${nav('transactions','Transactions')}
+          ${nav('categories','Categories')}
+          ${nav('accounts','Accounts')}
+          ${nav('budgets','Budgets & Alerts')}
+          ${nav('savings','Savings Goals')}
+          ${nav('analytics','Analytics & Reports')}
+          <div class="nav-group">Smart Tools</div>
+          ${nav('ai','AI Categorization')}
+          ${nav('forecasting','Forecasting')}
+          ${nav('anomalies','Anomalies & Duplicates')}
+          ${nav('insights','Smart Insights')}
+          ${nav('shared','Shared Budgets')}
+          <div style="margin-top:auto;border-top:1px solid #e2e8f0;padding-top:8px;">
+            ${nav('settings','Profile & Settings')}
+            <div class="nav-item" style="color:#e11d48;" data-goto="login">Log out</div>
+          </div>
+        </div>
+        <div class="main-area">
+          <div class="topbar">
+            <div style="font-size:13px;color:#64748b;">Welcome back, <strong style="color:#0f172a;">Ahmed Elgamasy</strong></div>
+            <div style="display:flex;gap:10px;align-items:center;">
+              <span class="pill pill-green" data-goto="accounts">USD</span>
+              <span class="pill pill-amber" data-goto="admin-overview">Switch to Admin Portal →</span>
+              <div style="width:32px;height:32px;border-radius:99px;background:#d1fae5;color:#065f46;display:grid;place-items:center;font-weight:700;font-size:11px;" data-goto="settings">AE</div>
+            </div>
+          </div>
+          <div class="content">${bodyHtml}</div>
+        </div>
+      </div>`;
+    }
+
+    function adminShell(activeId, bodyHtml) {
+      const nav = (id, lbl) => `<div class="nav-item ${activeId===id?'active':''}" data-goto="${id}">${lbl}</div>`;
+      return `
+      <div class="app-shell">
+        <div class="sidebar admin">
+          <div class="auth-logo" style="margin-bottom:14px;font-size:16px;" data-goto="admin-overview">
+            <div class="logo-box" style="width:30px;height:30px;">A</div>
+            <div>Smart Budget<div style="font-size:9px;color:#34d399;letter-spacing:.7px;">ADMIN PORTAL</div></div>
+          </div>
+          <div class="nav-group">Administration</div>
+          ${nav('admin-overview','System Overview')}
+          ${nav('admin-ml','ML Model & Retraining')}
+          ${nav('admin-users','Users & SQLite DB Logs')}
+          <div style="margin-top:auto;border-top:1px solid #1e3a2f;padding-top:10px;">
+            <div class="nav-item" data-goto="dashboard">← Switch to User Portal</div>
+            <div class="nav-item" style="color:#fb7185;" data-goto="login">Log out</div>
+          </div>
+        </div>
+        <div class="main-area">
+          <div class="topbar">
+            <span class="pill pill-green">ADMINISTRATOR MODE</span>
+            <div style="font-size:12.5px;color:#64748b;">System Governance & Naive Bayes ML Retraining</div>
+          </div>
+          <div class="content">${bodyHtml}</div>
+        </div>
+      </div>`;
+    }
+
+    const VIEWS = {
+      login: () => `
+        <div class="auth-screen"><div class="auth-card">
+          <div class="auth-logo"><div class="logo-box">$</div> Smart Budget</div>
+          <div class="tabs">
+            <div class="tab active" data-goto="login">Log in</div>
+            <div class="tab" data-goto="register">Register</div>
+          </div>
+          <div class="field"><label>Email</label><input value="ahmed@smartbudget.ai" readonly /></div>
+          <div class="field"><label>Password</label><input type="password" value="SmartBudget@123" readonly /></div>
+          <button class="cta" data-goto="dashboard">Log in</button>
+          <div style="text-align:center;margin-top:12px;font-size:12px;color:#34d399;" data-goto="forgot">Forgot password?</div>
+          <div class="demo-row">
+            <div class="demo-pill" data-goto="dashboard"><strong>User</strong><span>Ahmed (Owner)</span></div>
+            <div class="demo-pill" data-goto="shared"><strong>Member</strong><span>Salah (Shared)</span></div>
+            <div class="demo-pill" data-goto="admin-overview"><strong>Admin</strong><span>ML Portal</span></div>
+          </div>
+        </div></div>`,
+
+      register: () => `
+        <div class="auth-screen"><div class="auth-card">
+          <div class="auth-logo"><div class="logo-box">$</div> Smart Budget</div>
+          <div class="tabs">
+            <div class="tab" data-goto="login">Log in</div>
+            <div class="tab active" data-goto="register">Register</div>
+          </div>
+          <div class="field"><label>Full name</label><input value="Rana Kamal Ahmed" readonly /></div>
+          <div class="field"><label>Email</label><input value="rana@smartbudget.ai" readonly /></div>
+          <div class="field"><label>Password</label><input type="password" value="••••••••" readonly /></div>
+          <div class="field"><label>Confirm password</label><input type="password" value="••••••••" readonly /></div>
+          <button class="cta" data-goto="dashboard">Create account</button>
+        </div></div>`,
+
+      forgot: () => `
+        <div class="auth-screen"><div class="auth-card">
+          <div class="auth-logo"><div class="logo-box">$</div> Reset Password (UC-01)</div>
+          <p style="font-size:12px;color:#94a3b8;margin-bottom:16px;">Enter your registered email to receive an expiring reset link via Email Gateway.</p>
+          <div class="field"><label>Registered Email</label><input value="ahmed@smartbudget.ai" readonly /></div>
+          <button class="cta" data-toast="Reset link dispatched via Email Gateway (IEmailGW)!">Send Reset Link</button>
+          <div style="text-align:center;margin-top:14px;font-size:12px;color:#34d399;" data-goto="login">← Back to Log in</div>
+        </div></div>`,
+
+      dashboard: () => userShell('dashboard', `
+        <div class="row-between">
+          <div><div class="h1">Good day, Ahmed</div><div class="sub">Here's your financial overview for this month.</div></div>
+          <div style="display:flex;gap:8px;">
+            <span class="pill pill-amber" data-goto="anomalies">2 Flags to review</span>
+            <span class="pill pill-red" data-goto="budgets">4 Unread Alerts</span>
+          </div>
+        </div>
+        <div class="grid-4">
+          <div class="card" data-goto="accounts"><div class="kpi-lbl">Total Balance</div><div class="kpi-val">$5,420.00</div><span class="pill pill-green" style="margin-top:6px;">3 Accounts</span></div>
+          <div class="card" data-goto="analytics"><div class="kpi-lbl">Monthly Income</div><div class="kpi-val">$3,150.00</div><span class="pill pill-green" style="margin-top:6px;">+12%</span></div>
+          <div class="card" data-goto="transactions"><div class="kpi-lbl">Monthly Expenses</div><div class="kpi-val">$2,888.69</div><span class="pill pill-red" style="margin-top:6px;">1 Anomaly</span></div>
+          <div class="card" data-goto="savings"><div class="kpi-lbl">Total Savings</div><div class="kpi-val">$5,550.00</div><span class="pill pill-green" style="margin-top:6px;">3 Goals</span></div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="row-between" style="margin-bottom:10px;"><strong>Recent Transactions</strong><span style="font-size:12px;color:#059669;font-weight:600;" data-goto="transactions">View all →</span></div>
+            <table>
+              <tr><th>Description</th><th>Category</th><th style="text-align:right">Amount</th></tr>
+              <tr><td>Grocery Store</td><td><span class="pill pill-green">Food</span></td><td style="text-align:right;color:#e11d48;font-weight:600;">-$145.20</td></tr>
+              <tr><td>Salary Deposit</td><td><span class="pill pill-green">Salary</span></td><td style="text-align:right;color:#059669;font-weight:600;">+$2,800.00</td></tr>
+              <tr><td>Uber Ride Downtown</td><td><span class="pill pill-blue">Transport</span></td><td style="text-align:right;color:#e11d48;font-weight:600;">-$68.50</td></tr>
+              <tr><td>Luxury Watch Boutique</td><td><span class="pill pill-red">Anomaly</span></td><td style="text-align:right;color:#e11d48;font-weight:600;">-$1,480.00</td></tr>
+            </table>
+          </div>
+          <div class="card">
+            <div class="row-between" style="margin-bottom:10px;"><strong>Budget Health</strong><span style="font-size:12px;color:#059669;font-weight:600;" data-goto="budgets">Manage →</span></div>
+            <div style="margin-bottom:14px;"><div class="row-between" style="margin-bottom:2px;font-size:12px;"><span>Food</span><strong>88% ($440 / $500)</strong></div><div class="bar-track"><div class="bar-fill" style="width:88%;background:#f59e0b;"></div></div></div>
+            <div style="margin-bottom:14px;"><div class="row-between" style="margin-bottom:2px;font-size:12px;"><span>Shopping</span><strong style="color:#e11d48;">Exceeded ($1,600 / $400)</strong></div><div class="bar-track"><div class="bar-fill" style="width:100%;background:#ef4444;"></div></div></div>
+            <div><div class="row-between" style="margin-bottom:2px;font-size:12px;"><span>Transport</span><strong>38% ($68 / $180)</strong></div><div class="bar-track"><div class="bar-fill" style="width:38%;"></div></div></div>
+          </div>
+        </div>`),
+
+      transactions: () => userShell('transactions', `
+        <div class="row-between">
+          <div><div class="h1">Transactions (UC-05)</div><div class="sub">Search, filter, import CSV, export CSV, and add transactions with live ML categorization.</div></div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn" data-toast="CSV Import Preview validates rows & runs ML categorization">Import CSV</button>
+            <button class="btn" data-toast="Exported smart_budget_transactions.csv">Export CSV</button>
+            <button class="btn btn-green" data-toast="Add Transaction modal: ML predicts category & checks duplicates">+ Add transaction</button>
+          </div>
+        </div>
+        <div class="card">
+          <table>
+            <tr><th>Date</th><th>Description</th><th>Category</th><th>Account</th><th style="text-align:right">Amount</th><th>Actions</th></tr>
+            <tr><td>2026-12-13</td><td>Luxury Watch Boutique Express</td><td><span class="pill pill-red">Shopping</span></td><td>Credit Card</td><td style="text-align:right;color:#e11d48;font-weight:600;">-$1,480.00</td><td><span class="pill pill-amber" data-goto="anomalies">Review Flag</span></td></tr>
+            <tr><td>2026-12-12</td><td>Starbucks Coffee & Bakery</td><td><span class="pill pill-green">Food</span></td><td>Credit Card</td><td style="text-align:right;color:#e11d48;font-weight:600;">-$45.20</td><td><span class="pill pill-amber" data-goto="anomalies">Duplicate?</span></td></tr>
+            <tr><td>2026-12-09</td><td>Uber Ride Downtown</td><td><span class="pill pill-blue">Transport</span></td><td>Credit Card</td><td style="text-align:right;color:#e11d48;font-weight:600;">-$68.50</td><td><span class="pill pill-green" data-toast="Edit Transaction modal opened">Edit</span></td></tr>
+            <tr><td>2026-12-01</td><td>Salary Deposit</td><td><span class="pill pill-green">Salary</span></td><td>Bank Account</td><td style="text-align:right;color:#059669;font-weight:600;">+$2,800.00</td><td><span class="pill pill-green" data-toast="Edit Transaction modal opened">Edit</span></td></tr>
+          </table>
+        </div>`),
+
+      categories: () => userShell('categories', `
+        <div class="row-between">
+          <div><div class="h1">Categories (FR-06)</div><div class="sub">Create, edit, or delete custom income and expense categories.</div></div>
+          <button class="btn btn-green" data-toast="New Category modal opened">+ New category</button>
+        </div>
+        <div class="grid-3">
+          ${[['Food','12 transactions','Expense'],['Transport','6 transactions','Expense'],['Utilities','6 transactions','Expense'],['Shopping','7 transactions','Expense'],['Salary','6 transactions','Income'],['Entertainment','6 transactions','Expense']].map(([n,c,t]) => `
+            <div class="card">
+              <div style="font-weight:700;font-size:15px;">${n}</div>
+              <div class="sub" style="margin-bottom:10px;">${c} · ${t}</div>
+              <span class="pill ${t==='Income'?'pill-green':'pill-blue'}">${t}</span>
+            </div>`).join('')}
+        </div>`),
+
+      accounts: () => userShell('accounts', `
+        <div class="row-between">
+          <div><div class="h1">Financial Accounts & Currency (FR-03, FR-04)</div><div class="sub">Balances auto-recalculate on every transaction.</div></div>
+          <button class="btn btn-green" data-toast="Add Financial Account modal opened">+ Add account</button>
+        </div>
+        <div class="grid-3">
+          <div class="card"><div class="kpi-lbl">Bank Account</div><div class="kpi-val" style="color:#059669;">$3,850.00</div><div class="sub">USD · Primary Checking</div></div>
+          <div class="card"><div class="kpi-lbl">Credit Card</div><div class="kpi-val" style="color:#059669;">$1,120.00</div><div class="sub">USD · Everyday Spending</div></div>
+          <div class="card"><div class="kpi-lbl">Cash Wallet</div><div class="kpi-val" style="color:#059669;">$450.00</div><div class="sub">USD · Pocket Cash</div></div>
+        </div>
+        <div class="card">
+          <strong>Live Currency Converter (IExchangeRate)</strong>
+          <div style="margin-top:12px;display:flex;gap:12px;align-items:center;">
+            <span class="pill pill-green">$100.00 USD = EGP 4,950.00</span>
+            <button class="btn btn-green" data-toast="Converted using live Exchange Rate table">Convert Currency</button>
+          </div>
+        </div>`),
+
+      budgets: () => userShell('budgets', `
+        <div class="row-between">
+          <div><div class="h1">Budgets & Alerts (UC-09, FR-10, FR-11)</div><div class="sub">Track limits, thresholds, alerts, and notification preferences.</div></div>
+          <button class="btn btn-green" data-toast="Create Budget modal (prevents duplicate category+period)">+ Create budget</button>
+        </div>
+        <div class="grid-3">
+          <div class="card"><strong>Food (Monthly)</strong><div class="sub">Spent $440.40 / $500.00</div><div class="bar-track"><div class="bar-fill" style="width:88%;background:#f59e0b;"></div></div><span class="pill pill-amber" style="margin-top:10px;">Warning (88%)</span></div>
+          <div class="card"><strong>Shopping (Monthly)</strong><div class="sub">Spent $1,600.00 / $400.00</div><div class="bar-track"><div class="bar-fill" style="width:100%;background:#ef4444;"></div></div><span class="pill pill-red" style="margin-top:10px;">Exceeded</span></div>
+          <div class="card"><strong>Utilities (Monthly)</strong><div class="sub">Spent $160.00 / $200.00</div><div class="bar-track"><div class="bar-fill" style="width:80%;"></div></div><span class="pill pill-green" style="margin-top:10px;">On Track (80%)</span></div>
+        </div>`),
+
+      savings: () => userShell('savings', `
+        <div class="row-between">
+          <div><div class="h1">Savings Goals (FR-12)</div><div class="sub">Add contributions and track progress toward target dates.</div></div>
+          <button class="btn btn-green" data-toast="Create Savings Goal modal opened">+ Create goal</button>
+        </div>
+        <div class="grid-3">
+          <div class="card"><strong>Emergency Fund</strong><div class="sub">$3,250 / $5,000 (65%)</div><div class="bar-track"><div class="bar-fill" style="width:65%;"></div></div><button class="btn" style="margin-top:12px;width:100%;" data-toast="+$100 contribution added!">Add Contribution</button></div>
+          <div class="card"><strong>New Laptop Upgrade</strong><div class="sub">$1,100 / $1,800 (61%)</div><div class="bar-track"><div class="bar-fill" style="width:61%;"></div></div><button class="btn" style="margin-top:12px;width:100%;" data-toast="+$100 contribution added!">Add Contribution</button></div>
+          <div class="card"><strong>Summer Vacation</strong><div class="sub">$1,200 / $1,200 (100%)</div><div class="bar-track"><div class="bar-fill" style="width:100%;"></div></div><span class="pill pill-green" style="margin-top:12px;">Goal Achieved!</span></div>
+        </div>`),
+
+      analytics: () => userShell('analytics', `
+        <div class="row-between">
+          <div><div class="h1">Analytics & Financial Reports (UC-15, FR-14, FR-16)</div><div class="sub">Period comparisons, income/expense charts, and CSV/PDF export.</div></div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn" data-toast="Exported Financial Report CSV">Export CSV</button>
+            <button class="btn btn-green" data-toast="Opened Print / Save PDF dialog">Export PDF</button>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="card"><div class="kpi-lbl">Report Income</div><div class="kpi-val" style="color:#059669;">$17,670.00</div></div>
+          <div class="card"><div class="kpi-lbl">Report Expenses</div><div class="kpi-val" style="color:#e11d48;">$11,240.00</div></div>
+          <div class="card"><div class="kpi-lbl">Net Balance</div><div class="kpi-val">$6,430.00</div></div>
+        </div>
+        <div class="card"><strong>Category Breakdown & Period Comparison</strong><div class="sub" style="margin-top:6px;">Interactive bar & area charts comparing current vs previous month across Food, Transport, Utilities, Shopping, Housing.</div></div>`),
+
+      ai: () => userShell('ai', `
+        <div class="row-between">
+          <div><div class="h1">AI Transaction Categorization (UC-17, FR-18)</div><div class="sub">Naive Bayes ML predicts categories; corrections feed Admin retraining.</div></div>
+          <span class="pill pill-green" data-goto="admin-ml">Active Model v1.0.0 · F1: 89%</span>
+        </div>
+        <div class="card" style="margin-bottom:16px;">
+          <strong>Review ML Predictions</strong>
+          <table style="margin-top:10px;">
+            <tr><th>Description</th><th>ML Predicted</th><th>Confidence</th><th>Action</th></tr>
+            <tr><td>Misc Corner Kiosk #442</td><td><span class="pill pill-amber">Manual Review</span></td><td>42%</td><td><button class="btn btn-green" data-toast="Correction stored in category_corrections for Admin retraining!">Correct</button></td></tr>
+            <tr><td>Uber Ride Downtown</td><td><span class="pill pill-green">Transport</span></td><td>97%</td><td><button class="btn" data-toast="Prediction accepted!">Accept</button></td></tr>
+          </table>
+        </div>`),
+
+      forecasting: () => userShell('forecasting', `
+        <div class="row-between">
+          <div><div class="h1">Spending Forecast (FR-19)</div><div class="sub">ML time-series estimates vs your active budgets.</div></div>
+          <span class="pill pill-blue">Next Month</span>
+        </div>
+        <div class="grid-4">
+          <div class="card"><div class="kpi-lbl">Expected Expenses</div><div class="kpi-val">$2,080.00</div></div>
+          <div class="card"><div class="kpi-lbl">Current Budget</div><div class="kpi-val">$2,100.00</div><span class="pill pill-green">Room: $20</span></div>
+          <div class="card"><div class="kpi-lbl">Expected Change</div><div class="kpi-val">+6.7%</div></div>
+          <div class="card"><div class="kpi-lbl">Confidence</div><div class="kpi-val">High</div></div>
+        </div>
+        <div class="card">
+          <strong>Forecast by Category vs Budget</strong>
+          <div style="margin-top:12px;">
+            <div style="margin-bottom:10px;"><div class="row-between" style="margin-bottom:2px;font-size:12px;"><span>Food</span><strong>$415.00 (Budget: $500)</strong></div><div class="bar-track"><div class="bar-fill" style="width:83%;"></div></div></div>
+            <div><div class="row-between" style="margin-bottom:2px;font-size:12px;"><span>Shopping <span class="pill pill-red">Exceeds $400</span></span><strong>$460.00</strong></div><div class="bar-track"><div class="bar-fill" style="width:100%;background:#ef4444;"></div></div></div>
+          </div>
+        </div>`),
+
+      anomalies: () => userShell('anomalies', `
+        <div class="row-between">
+          <div><div class="h1">Anomalies & Duplicates (FR-20, FR-21)</div><div class="sub">Review statistical Z-score anomalies and duplicate transaction pairs.</div></div>
+        </div>
+        <div class="card" style="border-left:4px solid #ef4444;margin-bottom:14px;">
+          <div class="row-between" style="margin-bottom:4px;">
+            <div><span class="pill pill-red">Anomaly (Z-score 3.92)</span> <strong style="margin-left:8px;">Luxury Watch Boutique Express — $1,480.00</strong></div>
+            <button class="btn btn-green" data-toast="Anomaly marked as reviewed!">Mark Reviewed</button>
+          </div>
+          <div class="sub">4.8x higher than your typical Shopping average ($233.33).</div>
+        </div>
+        <div class="card" style="border-left:4px solid #f59e0b;">
+          <div class="row-between" style="margin-bottom:4px;">
+            <div><span class="pill pill-amber">Potential Duplicate</span> <strong style="margin-left:8px;">Starbucks Coffee & Bakery — $45.20</strong></div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn" data-toast="Kept both transactions">Keep Both</button>
+              <button class="btn" style="color:#be123c;" data-toast="Duplicate removed & account balance recalculated!">Remove Duplicate</button>
+            </div>
+          </div>
+          <div class="sub">Exact match on amount ($45.20), date, account, and description.</div>
+        </div>`),
+
+      insights: () => userShell('insights', `
+        <div class="row-between">
+          <div><div class="h1">Smart Insights & Saving Suggestions (FR-22)</div><div class="sub">Personalized spending pattern analysis.</div></div>
+          <span class="pill pill-green" style="font-size:13px;padding:6px 14px;">Potential Savings: $420/mo</span>
+        </div>
+        <div class="grid-2">
+          <div class="card"><strong>Significant Increase in Shopping</strong><div class="sub" style="margin-top:6px;">Shopping rose significantly compared to last month. Trimming 15% saves ~$240/month.</div></div>
+          <div class="card"><strong>Top Expense Driver: Housing & Food</strong><div class="sub" style="margin-top:6px;">Food accounts for 22% of monthly spending. Staying within $500 saves $65/month.</div></div>
+        </div>`),
+
+      shared: () => userShell('shared', `
+        <div class="row-between">
+          <div><div class="h1">Shared Budgets (UC-23 / FR-23)</div><div class="sub">Owner creates budget & manages members; members accept invites & split expenses.</div></div>
+          <button class="btn btn-green" data-toast="Create Shared Budget modal opened">+ Create shared budget</button>
+        </div>
+        <div class="card">
+          <div class="row-between">
+            <div><strong style="font-size:16px;">Apartment & Team Trip</strong> <span class="pill pill-green">Owner</span><div class="sub">Limit: $1,500/month · Spent: $320 · Remaining: $1,180</div></div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn" data-toast="Invitation sent via Email Gateway!">Invite Member</button>
+              <button class="btn btn-green" data-toast="Shared expense recorded & split equally across accepted members!">Record Shared Expense</button>
+            </div>
+          </div>
+          <div class="grid-2" style="margin-top:14px;">
+            <div><strong>Participants</strong><div class="sub" style="margin-top:6px;">• Ahmed Elgamasy (Owner)<br/>• Salah Shinkar (Accepted Member)<br/>• Rana Kamal (Pending Invitation)</div></div>
+            <div><strong>Split Breakdown</strong><div class="sub" style="margin-top:6px;">• Shared Fiber Internet ($180) → Ahmed $90 (Settled), Salah $90<br/>• Group Grocery Run ($140) → Salah $70 (Settled), Ahmed $70</div></div>
+          </div>
+        </div>`),
+
+      settings: () => userShell('settings', `
+        <div class="h1" style="margin-bottom:16px;">Profile, Backup & Settings (FR-02, FR-08, FR-24)</div>
+        <div class="grid-2">
+          <div class="card">
+            <strong>Profile & Preferences</strong>
+            <div class="sub" style="margin:8px 0 14px;">Name: Ahmed Elgamasy · Currency: USD · Period: Monthly</div>
+            <button class="btn btn-green" data-toast="Profile & currency preferences saved!">Save Changes</button>
+          </div>
+          <div class="card">
+            <strong>Data Portability (Backup & Restore)</strong>
+            <div class="sub" style="margin:8px 0 14px;">Export full JSON backup or restore financial records safely.</div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn" data-toast="Downloaded smart_budget_backup.json">Download Backup</button>
+              <button class="btn" data-toast="Backup validated & restored!">Restore Backup</button>
+            </div>
+          </div>
+        </div>`),
+
+      'admin-overview': () => adminShell('admin-overview', `
+        <div class="h1" style="margin-bottom:16px;">Administrator System Overview</div>
+        <div class="grid-3">
+          <div class="card" data-goto="admin-users"><div class="kpi-lbl">Registered Users</div><div class="kpi-val">4</div></div>
+          <div class="card" data-goto="admin-ml"><div class="kpi-lbl">Pending ML Corrections</div><div class="kpi-val" style="color:#d97706;">2</div></div>
+          <div class="card" data-goto="admin-ml"><div class="kpi-lbl">Active ML Macro-F1</div><div class="kpi-val" style="color:#059669;">89.0%</div></div>
+        </div>
+        <div class="card" style="background:#0d1914;color:#fff;border:none;">
+          <div class="row-between" style="margin-bottom:0;">
+            <div><div style="font-size:11px;color:#34d399;font-weight:700;">PRODUCTION ML MODEL (S-6)</div><div style="font-size:20px;font-weight:700;margin-top:4px;">Naive Bayes Classifier v1.0.0</div></div>
+            <button class="btn btn-green" data-goto="admin-ml">Manage & Retrain Model →</button>
+          </div>
+        </div>`),
+
+      'admin-ml': () => adminShell('admin-ml', `
+        <div class="row-between">
+          <div><div class="h1">ML Model Governance & Retraining (FR-18)</div><div class="sub">Approve user corrections and retrain the Naive Bayes classifier live.</div></div>
+          <button class="btn btn-green" data-toast="Model v1.1.0 trained & activated! Macro-F1 updated in SQLite.">Retrain ML Model Now</button>
+        </div>
+        <div class="card">
+          <table>
+            <tr><th>User</th><th>Description</th><th>Predicted → Corrected</th><th>Status</th><th>Action</th></tr>
+            <tr><td>Ahmed</td><td>Pharmacy Vitamin Supplement</td><td>Shopping → <strong>Healthcare</strong></td><td><span class="pill pill-amber">pending</span></td><td><button class="btn btn-green" data-toast="Correction approved for training!">Approve</button></td></tr>
+            <tr><td>Ahmed</td><td>Coursera Python ML Course</td><td>Entertainment → <strong>Education</strong></td><td><span class="pill pill-amber">pending</span></td><td><button class="btn btn-green" data-toast="Correction approved for training!">Approve</button></td></tr>
+          </table>
+        </div>`),
+
+      'admin-users': () => adminShell('admin-users', `
+        <div class="h1" style="margin-bottom:16px;">Users Directory & Live SQLite Table Stats</div>
+        <div class="card" style="margin-bottom:16px;">
+          <table>
+            <tr><th>User</th><th>Email</th><th>Role</th><th>Transactions</th></tr>
+            <tr><td>Ahmed Elgamasy</td><td>ahmed@smartbudget.ai</td><td><span class="pill pill-green">user</span></td><td>53</td></tr>
+            <tr><td>Salah Shinkar</td><td>salah@smartbudget.ai</td><td><span class="pill pill-green">user</span></td><td>2</td></tr>
+            <tr><td>System Administrator</td><td>admin@smartbudget.ai</td><td><span class="pill pill-amber">admin</span></td><td>0</td></tr>
+          </table>
+        </div>
+        <div class="card"><strong>SQLite Database (smart_budget.db)</strong><div class="sub" style="margin-top:6px;">18 relational tables active: users, financial_accounts, categories, transactions, budgets, savings_goals, shared_budgets, alerts, flags, category_corrections, ml_models, email_logs...</div></div>`)
+    };
+
+    const selectEl = document.getElementById('screenSelect');
+    SCREENS.forEach((s, i) => {
+      const opt = document.createElement('option');
+      opt.value = i;
+      opt.textContent = s.title;
+      selectEl.appendChild(opt);
+    });
+
+    function showToast(text) {
+      const t = document.getElementById('toast');
+      t.textContent = text;
+      t.style.display = 'block';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => (t.style.display = 'none'), 3000);
+    }
+
+    function render(idx) {
+      currentIdx = (idx + SCREENS.length) % SCREENS.length;
+      selectEl.value = currentIdx;
+      const screen = SCREENS[currentIdx];
+      document.getElementById('canvas').innerHTML = VIEWS[screen.id]();
+    }
+
+    document.getElementById('canvas').addEventListener('click', (e) => {
+      const gotoEl = e.target.closest('[data-goto]');
+      if (gotoEl) {
+        const target = gotoEl.getAttribute('data-goto');
+        const idx = SCREENS.findIndex((s) => s.id === target);
+        if (idx >= 0) render(idx);
+        return;
+      }
+      const toastEl = e.target.closest('[data-toast]');
+      if (toastEl) showToast(toastEl.getAttribute('data-toast'));
+    });
+
+    selectEl.addEventListener('change', (e) => render(Number(e.target.value)));
+    document.getElementById('prevBtn').addEventListener('click', () => render(currentIdx - 1));
+    document.getElementById('nextBtn').addEventListener('click', () => render(currentIdx + 1));
+    document.getElementById('hotspotBtn').addEventListener('click', (e) => {
+      document.body.classList.toggle('show-hotspots');
+      e.target.classList.toggle('active');
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') render(currentIdx + 1);
+      if (e.key === 'ArrowLeft') render(currentIdx - 1);
+    });
+
+    render(0);
+  </script>
+</body>
+</html>

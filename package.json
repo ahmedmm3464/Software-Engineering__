@@ -1,0 +1,13 @@
+{
+  "name": "smart-budget",
+  "version": "1.0.0",
+  "description": "Smart Budget: An Intelligent Personal Finance Management System Using Machine Learning (FastAPI + SQLite + React)",
+  "private": true,
+  "scripts": {
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix client run build",
+    "dev:server": "server\\.venv\\Scripts\\python.exe -m uvicorn server.main:app --reload --port 8000",
+    "start": "server\\.venv\\Scripts\\python.exe -m uvicorn server.main:app --host 0.0.0.0 --port 8000",
+    "seed": "server\\.venv\\Scripts\\python.exe -m server.db.seed"
+  }
+}

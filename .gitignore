@@ -1,0 +1,13 @@
+node_modules/
+client/dist/
+server/.venv/
+server/__pycache__/
+server/**/__pycache__/
+server/db/*.db
+server/db/*.db-journal
+server/db/*.db-wal
+server/db/*.db-shm
+.env
+.DS_Store
+*.log
+*.pyc
