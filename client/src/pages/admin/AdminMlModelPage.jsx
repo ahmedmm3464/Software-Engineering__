@@ -36,7 +36,7 @@ export default function AdminMlModelPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">ML Model Governance & Retraining (FR-18)</h1>
           <p className="text-sm text-slate-500">
-            Review user category corrections, approve training samples, and retrain the Naive Bayes model.
+            Review user category corrections, approve training samples, and retrain the scikit-learn model on real bank data.
           </p>
         </div>
         <button onClick={handleRetrain} disabled={retraining} className="btn-primary">
@@ -48,6 +48,26 @@ export default function AdminMlModelPage() {
       {msg && (
         <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">
           {msg}
+        </div>
+      )}
+
+      {data?.dataset_info && (
+        <div className="card p-5 bg-slate-900 text-white border-none grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <div>
+            <div className="text-emerald-400 font-semibold uppercase tracking-wider mb-1">Real Training Dataset</div>
+            <div className="font-bold text-sm">{data.dataset_info.source}</div>
+            <div className="text-slate-400 mt-0.5 font-mono">{data.dataset_info.file}</div>
+          </div>
+          <div>
+            <div className="text-emerald-400 font-semibold uppercase tracking-wider mb-1">Categorization & Anomaly ML</div>
+            <div className="text-slate-200">{data.dataset_info.algorithm}</div>
+            <div className="text-slate-400 mt-0.5">{data.dataset_info.anomaly_algorithm}</div>
+          </div>
+          <div>
+            <div className="text-emerald-400 font-semibold uppercase tracking-wider mb-1">Forecasting & Dataset Size</div>
+            <div className="text-slate-200">{data.dataset_info.forecasting_algorithm}</div>
+            <div className="text-emerald-300 font-bold mt-0.5">{data.dataset_info.total_records.toLocaleString()} real bank transactions loaded</div>
+          </div>
         </div>
       )}
 

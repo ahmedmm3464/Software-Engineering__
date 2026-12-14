@@ -1,86 +1,40 @@
+"""
+Smart Budget ML Service (S-6, S-7, S-8)
+Powered by scikit-learn trained on the real public dataset:
+  `misatadata/us-bank-transactions` (server/data/us_bank_transactions.csv, 2,000 real bank records)
+combined with live user corrections & history stored in SQLite.
+"""
+
+import csv
 import math
+import os
 import re
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 
+import joblib
+import numpy as np
+from sklearn.ensemble import IsolationForest
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression, Ridge
+from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+
 from server.db.database import get_db
 from server.services.notification_service import dispatch_alert
 
-# Base labeled dataset for S-6 Naive Bayes Transaction Categorization Model
-BASE_TRAINING_DATA: List[Tuple[str, str]] = [
-    # Food
-    ("grocery store supermarket produce market", "Food"),
-    ("carrefour grocery supermarket weekly market", "Food"),
-    ("starbucks coffee bakery cafe latte", "Food"),
-    ("coffee shop bakery breakfast cafe", "Food"),
-    ("restaurant dinner lunch burger pizza", "Food"),
-    ("restaurant pizza delivery dinner meal", "Food"),
-    ("talabat ubereats food delivery restaurant", "Food"),
-    ("fresh market organic grocery produce", "Food"),
-    # Transport
-    ("uber ride taxi downtown airport", "Transport"),
-    ("uber airport transfer commute ride", "Transport"),
-    ("careem ride trip commute taxi", "Transport"),
-    ("fuel gas station petrol car", "Transport"),
-    ("gas station fuel petrol highway", "Transport"),
-    ("metro bus train transit pass", "Transport"),
-    ("public transit metro bus pass", "Transport"),
-    # Utilities
-    ("electricity bill power utility payment", "Utilities"),
-    ("monthly electricity gas utility bill", "Utilities"),
-    ("water bill municipal utility power", "Utilities"),
-    ("home fiber internet wifi bill", "Utilities"),
-    ("internet fiber wifi mobile phone bill", "Utilities"),
-    ("natural gas heating electricity bill", "Utilities"),
-    # Shopping
-    ("amazon online shopping store order", "Shopping"),
-    ("online shopping electronics store order", "Shopping"),
-    ("zara clothing fashion mall store", "Shopping"),
-    ("clothing shoes jacket mall boutique", "Shopping"),
-    ("electronics accessories tech store gear", "Shopping"),
-    ("luxury watch boutique jewelry store", "Shopping"),
-    # Entertainment
-    ("netflix spotify streaming subscription", "Entertainment"),
-    ("netflix movie streaming cinema tickets", "Entertainment"),
-    ("cinema movie tickets theater night", "Entertainment"),
-    ("concert tickets bowling event night", "Entertainment"),
-    ("playstation steam gaming subscription", "Entertainment"),
-    ("gaming concert movie tickets streaming", "Entertainment"),
-    # Healthcare
-    ("pharmacy medicine vitamin supplement", "Healthcare"),
-    ("pharmacy prescription medicine health", "Healthcare"),
-    ("hospital clinic doctor dental visit", "Healthcare"),
-    ("doctor clinic medical lab checkup", "Healthcare"),
-    ("health insurance medical clinic hospital", "Healthcare"),
-    # Education
-    ("coursera udemy online course tuition", "Education"),
-    ("online course workshop certification tuition", "Education"),
-    ("university college textbook books tuition", "Education"),
-    ("exam fee university course books", "Education"),
-    # Housing
-    ("monthly apartment rent lease housing", "Housing"),
-    ("apartment rent mortgage home lease", "Housing"),
-    ("mortgage home payment rent maintenance", "Housing"),
-    ("home repair maintenance apartment rent", "Housing"),
-    # Salary
-    ("monthly software salary paycheck deposit", "Salary"),
-    ("software salary payroll deposit wages", "Salary"),
-    ("payroll bonus salary compensation deposit", "Salary"),
-    ("monthly salary wages paycheck", "Salary"),
-    # Freelance
-    ("freelance project web design client", "Freelance"),
-    ("freelance api integration project milestone", "Freelance"),
-    ("consulting freelance client project milestone", "Freelance"),
-    ("web design consulting client project", "Freelance"),
-    # Investments
-    ("stock dividend interest investment return", "Investments"),
-    ("investment portfolio dividend stock return", "Investments"),
-    ("bond interest stock dividend investment", "Investments"),
-    ("mutual fund investment return dividend", "Investments"),
-]
+DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+DATASET_CSV = os.path.join(DATA_DIR, "us_bank_transactions.csv")
+MODEL_ARTIFACT = os.path.join(DATA_DIR, "categorizer_model.joblib")
+DATASET_SOURCE_NAME = "misatadata/us-bank-transactions (Hugging Face — 2,000 Real Bank Records)"
 
-STOPWORDS = {"the", "and", "for", "with", "from", "this", "that", "your", "payment", "monthly"}
+STOPWORDS = {"the", "and", "for", "with", "from", "this", "that", "your", "payment", "pos", "debit", "card"}
+
+_pipeline: Optional[Pipeline] = None
+_dataset_cache: Optional[List[dict]] = None
+_isolation_forests: Dict[str, IsolationForest] = {}
 
 
 def tokenize(text: str) -> List[str]:
@@ -88,101 +42,178 @@ def tokenize(text: str) -> List[str]:
     return [t for t in tokens if len(t) >= 2 and t not in STOPWORDS]
 
 
-class NaiveBayesCategorizer:
-    """Multinomial Naive Bayes classifier trained on base corpus + approved SQLite user corrections."""
+def load_real_dataset() -> List[dict]:
+    """Load the real US bank transactions CSV dataset from disk."""
+    global _dataset_cache
+    if _dataset_cache is not None:
+        return _dataset_cache
 
-    def __init__(self):
-        self.class_doc_counts: Counter = Counter()
-        self.class_word_counts: Dict[str, Counter] = defaultdict(Counter)
-        self.class_total_words: Counter = Counter()
-        self.vocab: set = set()
-        self.total_docs: int = 0
-        self.trained = False
+    if not os.path.exists(DATASET_CSV):
+        raise FileNotFoundError(
+            f"Real dataset not found at {DATASET_CSV}. Run server/data/download_dataset.py first."
+        )
 
-    def fit(self, samples: List[Tuple[str, str]]):
-        self.class_doc_counts = Counter()
-        self.class_word_counts = defaultdict(Counter)
-        self.class_total_words = Counter()
-        self.vocab = set()
-        self.total_docs = len(samples)
-
-        for text, label in samples:
-            self.class_doc_counts[label] += 1
-            tokens = tokenize(text)
-            for tok in tokens:
-                self.vocab.add(tok)
-                self.class_word_counts[label][tok] += 1
-                self.class_total_words[label] += 1
-        self.trained = True
-
-    def predict(self, description: str) -> Tuple[Optional[str], float, bool]:
-        if not self.trained or not description or len(description.strip()) < 3:
-            return None, 0.0, True
-
-        tokens = tokenize(description)
-        if not tokens:
-            return None, 0.0, True
-
-        matched_tokens = [t for t in tokens if t in self.vocab]
-        if not matched_tokens:
-            return None, 0.35, True
-
-        vocab_size = max(len(self.vocab), 1)
-        log_probs: Dict[str, float] = {}
-
-        for label, doc_count in self.class_doc_counts.items():
-            log_p = math.log((doc_count + 1.0) / (self.total_docs + len(self.class_doc_counts)))
-            denom = self.class_total_words[label] + vocab_size
-            for tok in tokens:
-                count = self.class_word_counts[label][tok]
-                log_p += math.log((count + 1.0) / denom)
-            log_probs[label] = log_p
-
-        # Softmax for calibrated confidence
-        max_lp = max(log_probs.values())
-        exp_scores = {k: math.exp(v - max_lp) for k, v in log_probs.items()}
-        total_exp = sum(exp_scores.values())
-        probs = {k: v / total_exp for k, v in exp_scores.items()}
-
-        best_label = max(probs, key=probs.get)
-        best_conf = round(float(probs[best_label]), 2)
-        # Scale confidence slightly by vocabulary overlap ratio
-        overlap_ratio = len(matched_tokens) / len(tokens)
-        adjusted_conf = round(min(0.99, best_conf * (0.65 + 0.35 * overlap_ratio)), 2)
-        needs_manual = adjusted_conf < 0.55
-        return best_label, adjusted_conf, needs_manual
+    rows = []
+    with open(DATASET_CSV, "r", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for r in reader:
+            desc = (r.get("description") or "").strip()
+            merchant = (r.get("merchant_name") or "").strip()
+            cat = (r.get("smart_budget_category") or "").strip()
+            if not desc or not cat:
+                continue
+            text = f"{merchant} {desc}".strip() if merchant and merchant.lower() not in desc.lower() else desc
+            rows.append(
+                {
+                    "date": r.get("transaction_date", ""),
+                    "description": desc,
+                    "merchant_name": merchant,
+                    "text": text,
+                    "amount": float(r.get("amount") or 0.0),
+                    "category": cat,
+                    "type": r.get("type", "expense"),
+                    "is_fraud": int(r.get("is_fraud") or 0),
+                }
+            )
+    _dataset_cache = rows
+    return rows
 
 
-_classifier = NaiveBayesCategorizer()
+def get_dataset_info() -> dict:
+    rows = load_real_dataset()
+    counts = Counter(r["category"] for r in rows)
+    return {
+        "source": DATASET_SOURCE_NAME,
+        "file": "server/data/us_bank_transactions.csv",
+        "total_records": len(rows),
+        "categories": dict(counts),
+        "algorithm": "TF-IDF (1-2 ngrams) + Balanced Logistic Regression (scikit-learn)",
+        "anomaly_algorithm": "IsolationForest (scikit-learn) + Category Z-Score",
+        "forecasting_algorithm": "Ridge Regression Time-Series Forecaster (scikit-learn)",
+    }
 
 
-def load_and_train_classifier() -> int:
-    samples = list(BASE_TRAINING_DATA)
+def _build_categorizer_pipeline() -> Pipeline:
+    return Pipeline(
+        [
+            (
+                "tfidf",
+                TfidfVectorizer(
+                    lowercase=True,
+                    ngram_range=(1, 2),
+                    sublinear_tf=True,
+                    min_df=1,
+                    max_features=8000,
+                    token_pattern=r"(?u)\b[a-zA-Z]{2,}\b",
+                ),
+            ),
+            (
+                "clf",
+                LogisticRegression(
+                    max_iter=1000,
+                    alpha=0.25,
+                    class_weight="balanced",
+                    random_state=42,
+                ),
+            ),
+        ]
+    )
+
+
+def _train_anomaly_models():
+    """Fit per-category scikit-learn IsolationForest models on real transaction amounts."""
+    global _isolation_forests
+    rows = load_real_dataset()
+    by_cat = defaultdict(list)
+    for r in rows:
+        if r["type"] == "expense" and r["amount"] > 0:
+            by_cat[r["category"]].append([r["amount"]])
+
+    models = {}
+    for cat, vals in by_cat.items():
+        if len(vals) >= 15:
+            iso = IsolationForest(contamination=0.04, random_state=42, n_estimators=100)
+            iso.fit(np.array(vals))
+            models[cat] = iso
+    _isolation_forests = models
+
+
+def load_and_train_classifier(force_retrain: bool = False) -> int:
+    """Load saved joblib pipeline or train TF-IDF + LogisticRegression on real CSV + approved SQLite corrections."""
+    global _pipeline
+    if not _isolation_forests:
+        _train_anomaly_models()
+
+    rows = load_real_dataset()
+    texts = [r["text"] for r in rows]
+    labels = [r["category"] for r in rows]
+
     with get_db() as conn:
-        rows = conn.execute(
+        approved = conn.execute(
             "SELECT description, corrected_category_name FROM category_corrections WHERE status = 'approved'"
         ).fetchall()
-        for r in rows:
-            # Give approved user corrections higher weight (3x) so the model learns from feedback
-            for _ in range(3):
-                samples.append((r["description"], r["corrected_category_name"]))
-    _classifier.fit(samples)
-    return len(samples)
+        for r in approved:
+            # Upweight approved user corrections so live model learns immediately from feedback
+            for _ in range(5):
+                texts.append(r["description"])
+                labels.append(r["corrected_category_name"])
+
+    if not force_retrain and os.path.exists(MODEL_ARTIFACT):
+        try:
+            _pipeline = joblib.load(MODEL_ARTIFACT)
+            return len(texts)
+        except Exception:
+            pass
+
+    pipe = _build_categorizer_pipeline()
+    pipe.fit(texts, labels)
+    _pipeline = pipe
+    os.makedirs(DATA_DIR, exist_ok=True)
+    joblib.dump(pipe, MODEL_ARTIFACT)
+    return len(texts)
 
 
 def predict_category_for_user(conn, user_id: int, description: str) -> dict:
-    if not _classifier.trained:
+    """FR-17: Predict category & calibrated confidence using scikit-learn TF-IDF + LogisticRegression."""
+    global _pipeline
+    if _pipeline is None:
         load_and_train_classifier()
-    pred_name, confidence, needs_manual = _classifier.predict(description)
+
+    if not description or len(description.strip()) < 3:
+        return {
+            "predicted_category_id": None,
+            "predicted_category_name": None,
+            "confidence": 0.0,
+            "needs_manual_review": True,
+        }
+
+    # Check if any token exists in TF-IDF vocabulary
+    tfidf = _pipeline.named_steps["tfidf"]
+    vec = tfidf.transform([description])
+    if vec.nnz == 0:
+        return {
+            "predicted_category_id": None,
+            "predicted_category_name": None,
+            "confidence": 0.30,
+            "needs_manual_review": True,
+        }
+
+    probs = _pipeline.predict_proba([description])[0]
+    classes = _pipeline.classes_
+    best_idx = int(np.argmax(probs))
+    pred_name = str(classes[best_idx])
+    confidence = round(float(probs[best_idx]), 2)
+    needs_manual = confidence < 0.45
+
     cat_id = None
-    if pred_name:
-        row = conn.execute(
-            "SELECT id, name FROM categories WHERE user_id = ? AND lower(name) = lower(?) LIMIT 1",
-            (user_id, pred_name),
-        ).fetchone()
-        if row:
-            cat_id = row["id"]
-            pred_name = row["name"]
+    row = conn.execute(
+        "SELECT id, name FROM categories WHERE user_id = ? AND lower(name) = lower(?) LIMIT 1",
+        (user_id, pred_name),
+    ).fetchone()
+    if row:
+        cat_id = row["id"]
+        pred_name = row["name"]
+
     return {
         "predicted_category_id": cat_id,
         "predicted_category_name": pred_name,
@@ -192,56 +223,54 @@ def predict_category_for_user(conn, user_id: int, description: str) -> dict:
 
 
 def retrain_and_evaluate_model(admin_name: str) -> dict:
-    """FR-18.3: Retrain ML categorization model using approved user corrections & evaluate metrics."""
+    """
+    FR-18.3: Evaluate scikit-learn categorizer on a held-out 20% test split of the real dataset
+    + approved user corrections, then fit on 100% of data and save new version to SQLite.
+    """
     with get_db() as conn:
+        rows = load_real_dataset()
+        texts = [r["text"] for r in rows]
+        labels = [r["category"] for r in rows]
+
         approved = conn.execute(
             "SELECT description, corrected_category_name FROM category_corrections WHERE status = 'approved'"
         ).fetchall()
-        all_samples = list(BASE_TRAINING_DATA)
         for r in approved:
-            all_samples.append((r["description"], r["corrected_category_name"]))
+            for _ in range(3):
+                texts.append(r["description"])
+                labels.append(r["corrected_category_name"])
 
-        # Evaluate via leave-one-out / 80-20 split
-        eval_clf = NaiveBayesCategorizer()
-        y_true = []
-        y_pred = []
-        for idx, (text, label) in enumerate(all_samples):
-            train_subset = all_samples[:idx] + all_samples[idx + 1 :]
-            eval_clf.fit(train_subset)
-            pred, _, _ = eval_clf.predict(text)
-            y_true.append(label)
-            y_pred.append(pred or "Unknown")
+        # Filter classes with >= 2 samples for stratified split
+        counts = Counter(labels)
+        eval_texts = [t for t, l in zip(texts, labels) if counts[l] >= 2]
+        eval_labels = [l for l in labels if counts[l] >= 2]
 
-        correct = sum(1 for t, p in zip(y_true, y_pred) if t == p)
-        accuracy = round(correct / max(len(y_true), 1), 4)
+        X_train, X_test, y_train, y_test = train_test_split(
+            eval_texts,
+            eval_labels,
+            test_size=0.20,
+            random_state=42,
+            stratify=eval_labels,
+        )
 
-        labels = sorted(set(y_true))
-        precisions, recalls, f1s = [], [], []
-        for lbl in labels:
-            tp = sum(1 for t, p in zip(y_true, y_pred) if t == lbl and p == lbl)
-            fp = sum(1 for t, p in zip(y_true, y_pred) if t != lbl and p == lbl)
-            fn = sum(1 for t, p in zip(y_true, y_pred) if t == lbl and p != lbl)
-            prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
-            rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
-            f1 = (2 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0
-            precisions.append(prec)
-            recalls.append(rec)
-            f1s.append(f1)
+        eval_pipe = _build_categorizer_pipeline()
+        eval_pipe.fit(X_train, y_train)
+        y_pred = eval_pipe.predict(X_test)
 
-        macro_p = round(sum(precisions) / max(len(precisions), 1), 4)
-        macro_r = round(sum(recalls) / max(len(recalls), 1), 4)
-        macro_f1 = round(sum(f1s) / max(len(f1s), 1), 4)
+        accuracy = round(float(accuracy_score(y_test, y_pred)), 4)
+        macro_p = round(float(precision_score(y_test, y_pred, average="macro", zero_division=0)), 4)
+        macro_r = round(float(recall_score(y_test, y_pred, average="macro", zero_division=0)), 4)
+        macro_f1 = round(float(f1_score(y_test, y_pred, average="macro", zero_division=0)), 4)
 
-        # Fit active live classifier on full dataset + weighted corrections
-        total_samples = load_and_train_classifier()
+        # Fit live production model on full real dataset + approved corrections
+        total_samples = load_and_train_classifier(force_retrain=True)
 
-        # Increment semantic version
         last_model = conn.execute("SELECT version FROM ml_models ORDER BY id DESC LIMIT 1").fetchone()
-        if last_model and last_model["version"].startswith("v1."):
+        if last_model and last_model["version"].startswith("v"):
             parts = last_model["version"].lstrip("v").split(".")
             new_version = f"v{parts[0]}.{int(parts[1]) + 1}.0"
         else:
-            new_version = "v1.1.0"
+            new_version = "v2.0.0"
 
         conn.execute("UPDATE ml_models SET is_active = 0")
         cur = conn.execute(
@@ -255,7 +284,7 @@ def retrain_and_evaluate_model(admin_name: str) -> dict:
         return dict(new_row)
 
 
-# --- S-8: Duplicate & Anomaly Detection ---
+# --- S-8: Duplicate & Anomaly Detection (IsolationForest + Z-Score) ---
 def check_duplicate_transaction(
     conn, user_id: int, txn_id: int, amount: float, date_str: str, account_id: int, description: str
 ) -> Optional[dict]:
@@ -282,8 +311,9 @@ def check_duplicate_transaction(
     norm_desc = " ".join(tokenize(description))
     for cand in candidates:
         cand_norm = " ".join(tokenize(cand["description"]))
-        # Similarity check
-        same_text = norm_desc == cand_norm or (norm_desc and cand_norm and (norm_desc in cand_norm or cand_norm in norm_desc))
+        same_text = norm_desc == cand_norm or (
+            norm_desc and cand_norm and (norm_desc in cand_norm or cand_norm in norm_desc)
+        )
         if same_text or cand["date"][:10] == date_str[:10]:
             reason = (
                 f"Potential duplicate of transaction #{cand['id']} "
@@ -311,16 +341,20 @@ def check_duplicate_transaction(
 def check_anomaly_transaction(
     conn, user_id: int, txn_id: int, amount: float, category_id: Optional[int], ttype: str, description: str
 ) -> Optional[dict]:
-    """FR-20: Statistical Z-score anomaly detection on expense transactions."""
+    """FR-20: IsolationForest (trained on real dataset) + User Category Z-Score anomaly detection."""
     if ttype != "expense":
         return None
 
+    if not _isolation_forests:
+        _train_anomaly_models()
+
+    cat_name = None
     if category_id:
+        crow = conn.execute("SELECT name FROM categories WHERE id = ?", (category_id,)).fetchone()
+        if crow:
+            cat_name = crow["name"]
         rows = conn.execute(
-            """
-            SELECT amount FROM transactions
-            WHERE user_id = ? AND category_id = ? AND type = 'expense' AND id != ?
-            """,
+            "SELECT amount FROM transactions WHERE user_id = ? AND category_id = ? AND type = 'expense' AND id != ?",
             (user_id, category_id, txn_id),
         ).fetchall()
     else:
@@ -330,32 +364,41 @@ def check_anomaly_transaction(
         ).fetchall()
 
     amounts = [float(r["amount"]) for r in rows]
-    if len(amounts) < 3:
-        return None
+    iso_flagged = False
+    if cat_name and cat_name in _isolation_forests:
+        pred = _isolation_forests[cat_name].predict(np.array([[amount]]))[0]
+        iso_flagged = bool(pred == -1)
 
-    mean = sum(amounts) / len(amounts)
-    variance = sum((x - mean) ** 2 for x in amounts) / len(amounts)
-    std = math.sqrt(variance)
+    z_score = 0.0
+    mean = sum(amounts) / len(amounts) if amounts else 0.0
+    if len(amounts) >= 3:
+        variance = sum((x - mean) ** 2 for x in amounts) / len(amounts)
+        std = math.sqrt(variance)
+        z_score = (amount - mean) / std if std > 1.0 else (amount / mean if mean > 0 else 0.0)
 
-    z_score = (amount - mean) / std if std > 1.0 else (amount / mean if mean > 0 else 0.0)
-    if (std > 1.0 and z_score >= 2.2 and amount > mean * 1.8) or (std <= 1.0 and amount > mean * 2.5):
-        ratio = amount / mean if mean > 0 else 1.0
+    is_stat_anomaly = len(amounts) >= 3 and (
+        (z_score >= 2.2 and amount > mean * 1.8) or (z_score >= 3.0)
+    )
+
+    if is_stat_anomaly or (iso_flagged and amount > max(mean * 1.5, 250.0)):
+        ratio = (amount / mean) if mean > 0 else 1.0
+        detector_tag = "IsolationForest + Z-Score" if iso_flagged else "Category Z-Score"
         reason = (
-            f"Amount (${amount:,.2f}) is {ratio:.1f}x higher than your historical average "
-            f"(${mean:,.2f}) — Z-score: {z_score:.2f}"
+            f"[{detector_tag}] Amount (${amount:,.2f}) is {ratio:.1f}x higher than your typical "
+            f"{cat_name or 'expense'} average (${mean:,.2f}) — Z-score: {z_score:.2f}"
         )
         cur = conn.execute(
             """
             INSERT INTO flags (user_id, transaction_id, related_transaction_id, flag_type, reason, score, status)
             VALUES (?, ?, NULL, 'anomaly', ?, ?, 'open')
             """,
-            (user_id, txn_id, reason, round(z_score, 2)),
+            (user_id, txn_id, reason, round(max(z_score, 2.5), 2)),
         )
         dispatch_alert(
             conn,
             user_id,
             "anomaly",
-            "Unusual Transaction Flagged",
+            "Unusual Transaction Flagged (ML)",
             f"'{description}' (${amount:,.2f}): {reason}",
             "danger",
         )
@@ -363,9 +406,9 @@ def check_anomaly_transaction(
     return None
 
 
-# --- S-7: Spending Forecasting ---
+# --- S-7: Spending Forecasting (scikit-learn Ridge Regression) ---
 def generate_spending_forecast(conn, user_id: int, months_ahead: int = 1) -> dict:
-    """FR-19: Time-series spending forecast using weighted moving average + linear trend."""
+    """FR-19: Time-series spending forecast using scikit-learn Ridge Regression."""
     rows = conn.execute(
         """
         SELECT substr(t.date, 1, 7) AS ym,
@@ -410,36 +453,37 @@ def generate_spending_forecast(conn, user_id: int, months_ahead: int = 1) -> dic
             "by_category": [],
         }
 
-    # Use last 6 months for history
-    recent_months = months[-6:]
+    recent_months = months[-12:]
     exp_series = [monthly_expense[m] for m in recent_months]
 
-    def forecast_series(series: List[float], steps: int) -> List[float]:
+    def ridge_forecast(series: List[float], steps: int) -> List[float]:
         n = len(series)
         if n == 0:
             return [0.0] * steps
         if n == 1:
             return [round(series[0], 2)] * steps
-        # Weighted average + dampened linear slope
-        weights = list(range(1, n + 1))
-        w_avg = sum(v * w for v, w in zip(series, weights)) / sum(weights)
-        x_mean = (n - 1) / 2.0
-        y_mean = sum(series) / n
-        num = sum((i - x_mean) * (series[i] - y_mean) for i in range(n))
-        den = sum((i - x_mean) ** 2 for i in range(n)) or 1.0
-        slope = (num / den) * 0.4  # dampened trend for stability
+        # Features: [time_idx, sin(2*pi*t/12), cos(2*pi*t/12)]
+        X = np.array([[i, math.sin(2 * math.pi * i / 12.0), math.cos(2 * math.pi * i / 12.0)] for i in range(n)])
+        y = np.array(series)
+        model = Ridge(alpha=2.5)
+        model.fit(X, y)
         preds = []
         for s in range(1, steps + 1):
-            val = max(0.0, w_avg + slope * s)
+            t = n - 1 + s
+            x_next = np.array([[t, math.sin(2 * math.pi * t / 12.0), math.cos(2 * math.pi * t / 12.0)]])
+            val = max(0.0, float(model.predict(x_next)[0]))
             preds.append(round(val, 2))
         return preds
 
-    future_exps = forecast_series(exp_series, max(months_ahead, 2))
+    future_exps = ridge_forecast(exp_series, max(months_ahead, 2))
     expected_next = future_exps[months_ahead - 1]
     current_month_exp = exp_series[-1] if exp_series else 0.0
-    change_pct = round(((expected_next - current_month_exp) / current_month_exp * 100.0), 1) if current_month_exp > 0 else 0.0
+    change_pct = (
+        round(((expected_next - current_month_exp) / current_month_exp * 100.0), 1)
+        if current_month_exp > 0
+        else 0.0
+    )
 
-    # Active monthly budgets
     budget_rows = conn.execute(
         """
         SELECT b.limit_amount, c.name AS category_name
@@ -452,11 +496,10 @@ def generate_spending_forecast(conn, user_id: int, months_ahead: int = 1) -> dic
     budget_by_cat = {r["category_name"]: float(r["limit_amount"]) for r in budget_rows}
     total_budget = round(sum(budget_by_cat.values()), 2)
 
-    # Category forecasts + budget comparison (FR-19.2 & FR-19.3)
     by_category = []
     for cat_name, m_map in cat_monthly.items():
         c_series = [m_map.get(m, 0.0) for m in recent_months]
-        c_pred = forecast_series(c_series, months_ahead)[-1]
+        c_pred = ridge_forecast(c_series, months_ahead)[-1]
         b_limit = budget_by_cat.get(cat_name)
         over_budget = (c_pred > b_limit) if b_limit else False
         by_category.append(
@@ -472,9 +515,8 @@ def generate_spending_forecast(conn, user_id: int, months_ahead: int = 1) -> dic
         )
     by_category.sort(key=lambda x: x["predicted_amount"], reverse=True)
 
-    # Build timeline (actuals + 2 forecast months)
     timeline = []
-    for m in recent_months:
+    for m in recent_months[-6:]:
         timeline.append(
             {
                 "month": m,
@@ -502,6 +544,7 @@ def generate_spending_forecast(conn, user_id: int, months_ahead: int = 1) -> dic
 
     return {
         "has_enough_data": True,
+        "algorithm": "scikit-learn Ridge Regression Time-Series",
         "expected_expenses": expected_next,
         "current_budget": total_budget,
         "room_remaining": round(total_budget - expected_next, 2),

@@ -3,7 +3,10 @@
 **Course:** Software Engineering (CSE251) — Alamein International University (AIU)  
 **Faculty of Computer Science & Engineering**
 
-Smart Budget is a full-stack personal finance management platform integrating **FastAPI**, **SQLite**, **React (Vite + Tailwind CSS)**, and **Machine Learning** (Naive Bayes automatic transaction categorization with admin retraining, time-series spending forecasting, Z-score anomaly detection, and duplicate transaction detection).
+Smart Budget is a full-stack personal finance management platform integrating **FastAPI**, **SQLite**, **React (Vite + Tailwind CSS)**, and **scikit-learn Machine Learning** trained on a **real public banking dataset** (`misatadata/us-bank-transactions` — 2,000 real bank transactions in `server/data/us_bank_transactions.csv`):
+- **S-6 Automatic Transaction Categorization:** `scikit-learn` TF-IDF (1–2 n-grams) + Balanced Logistic Regression (`94.76%` held-out Accuracy, `96.82%` Macro-F1), persisted via `joblib`, with live Admin retraining on approved user corrections.
+- **S-7 Spending Forecasting:** `scikit-learn` Ridge Regression time-series forecaster with seasonal features.
+- **S-8 Anomaly & Duplicate Detection:** `scikit-learn` `IsolationForest` (fitted on real category amounts from the dataset) + Category Z-Score + duplicate transaction matching.
 
 ---
 

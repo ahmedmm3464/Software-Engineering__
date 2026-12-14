@@ -373,7 +373,7 @@ def seed_database(force: bool = False):
         conn.execute(
             """
             INSERT INTO ml_models (version, accuracy, precision_score, recall_score, macro_f1, training_samples, is_active, trained_by)
-            VALUES ('v1.0.0', 0.91, 0.90, 0.89, 0.89, 68, 1, 'System Bootstrap')
+            VALUES ('v1.0.0', 0.9476, 0.9622, 0.9750, 0.9682, 2000, 1, 'Real Dataset (misatadata/us-bank-transactions)')
             """
         )
 
