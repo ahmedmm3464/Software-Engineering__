@@ -11,3 +11,4 @@ server/db/*.db-shm
 .DS_Store
 *.log
 *.pyc
+*.joblib
